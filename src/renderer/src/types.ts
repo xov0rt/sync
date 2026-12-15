@@ -1,0 +1,78 @@
+export interface Track {
+  url: string
+  title: string
+  artist: string
+  thumb: string
+  /** Eigenes Cover (Data-URL), ersetzt das SoundCloud-Cover */
+  cover?: string
+}
+
+export interface Playlist {
+  id: string
+  name: string
+  description?: string
+  /** Eigenes Playlist-Cover (Data-URL) */
+  cover?: string
+  tracks: Track[]
+}
+
+export type ThemeId = 'default' | 'bw' | 'slopify' | 'winter'
+export type ThemeMode = 'dark' | 'light'
+
+export type Language = 'de' | 'en'
+
+export interface Settings {
+  theme: ThemeId
+  mode: ThemeMode
+  customCursor: boolean
+  language: Language
+  /** Zoomfaktor der Oberfläche: 0.8, 0.9, 1, 1.1 oder 1.2 */
+  zoom: number
+  windowGlow: boolean
+  /** Crossfade in Sekunden, 0 = aus (0 bis 5) */
+  crossfade: number
+  /** Transparenz des eigenen Hintergrundbilds in Prozent (0 bis 100) */
+  bgTransparency: number
+  /** Transparenz des ganzen Fensters in Prozent (0 bis 60) */
+  windowTransparency: number
+  notifications: boolean
+  /** Beim Schließen im Tray weiterlaufen */
+  closeToTray: boolean
+  /** Schneefall im Winter-Theme */
+  snow: boolean
+  /** Lower RAM Usage: schaltet alles Speicherhungrige auf einmal aus */
+  lowRam: boolean
+  /** Einzelne speicherintensive Funktionen (true = an, wirkt nur wenn lowRam aus ist) */
+  ramBlur: boolean
+  ramCoverBg: boolean
+  ramImages: boolean
+  ramAnimations: boolean
+  /** Kennung des zuletzt gesehenen Changelog-Eintrags */
+  seenChangelog?: string
+}
+
+export interface Library {
+  playlists: Playlist[]
+  volume: number
+  settings?: Settings
+}
+
+export type RepeatMode = 'off' | 'all' | 'one'
+
+export interface TrackInfo {
+  title: string
+  artist: string
+  thumb: string
+}
+
+export interface CloudApi {
+  loadLibrary(): Promise<Library | null>
+  saveLibrary(lib: Library): Promise<boolean>
+  trackInfo(url: string): Promise<TrackInfo | null>
+}
+
+declare global {
+  interface Window {
+    api: CloudApi
+  }
+}

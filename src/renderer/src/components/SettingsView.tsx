@@ -1,0 +1,212 @@
+import { useRef, useState } from 'react'
+import {
+  ArrowLeftRight,
+  Bell,
+  Cpu,
+  Gauge,
+  Image as ImageIcon,
+  Languages,
+  Monitor,
+  MousePointer2,
+  ScrollText,
+  Sparkles,
+  ZoomIn
+} from 'lucide-react'
+import { useT, type Key, type Lang } from '../lib/i18n'
+import { Head, SliderRow, Switch } from './SettingsParts'
+import ResourceMonitor from './ResourceMonitor'
+import type { Settings } from '../types'
+
+interface Props {
+  settings: Settings
+  onChange: (patch: Partial<Settings>) => void
+  onShowChangelog: () => void
+  background: string | null
+  onChooseBackground: (file: File) => Promise<void>
+  onClearBackground: () => Promise<void>
+}
+
+const ZOOMS = [0.8, 0.9, 1, 1.1, 1.2]
+const LANGUAGES: { id: Lang; label: string }[] = [
+  { id: 'de', label: 'Deutsch' },
+  { id: 'en', label: 'English' }
+]
+
+type RamField = 'ramImages' | 'ramBlur' | 'ramCoverBg' | 'ramAnimations' | 'snow'
+const RAM_ITEMS: { field: RamField; name: Key; hint: Key }[] = [
+  { field: 'ramImages', name: 'ramImages', hint: 'ramImagesHint' },
+  { field: 'ramBlur', name: 'ramBlur', hint: 'ramBlurHint' },
+  { field: 'ramCoverBg', name: 'ramCoverBg', hint: 'ramCoverBgHint' },
+  { field: 'ramAnimations', name: 'ramAnimations', hint: 'ramAnimationsHint' },
+  { field: 'snow', name: 'snow', hint: 'snowHint' }
+]
+
+export default function SettingsView({
+  settings,
+  onChange,
+  onShowChangelog,
+  background,
+  onChooseBackground,
+  onClearBackground
+}: Props) {
+  const t = useT()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [bgError, setBgError] = useState(false)
+
+  return (
+    <div className="main-scroll settings">
+      <h1 className="set-title">{t('settings')}</h1>
+
+      <section className="set-card">
+        <Head icon={Languages} title={t('language')} hint={t('languageHint')} />
+        <div className="seg" role="group" aria-label={t('language')}>
+          {LANGUAGES.map((l) => (
+            <button key={l.id} className={settings.language === l.id ? 'on' : ''} onClick={() => onChange({ language: l.id })}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="set-card">
+        <Head icon={ZoomIn} title={t('zoom')} hint={t('zoomHint')} />
+        <div className="seg" role="group" aria-label={t('zoom')}>
+          {ZOOMS.map((z) => (
+            <button key={z} className={settings.zoom === z ? 'on' : ''} onClick={() => onChange({ zoom: z })}>
+              {z === 1 ? t('zoomNormal') : `${Math.round(z * 100)}%`}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="set-card">
+        <Head icon={ArrowLeftRight} title={t('crossfade')} hint={t('crossfadeHint')} />
+        <SliderRow
+          label={t('crossfade')}
+          value={settings.crossfade}
+          max={5}
+          display={settings.crossfade === 0 ? t('crossfadeOff') : t('seconds', { n: settings.crossfade })}
+          onChange={(v) => onChange({ crossfade: v })}
+        />
+      </section>
+
+      <section className="set-card">
+        <Head icon={ImageIcon} title={t('background')} hint={t('backgroundHint')} />
+        <div className="bg-row">
+          <div className="bg-prev" style={background ? { backgroundImage: `url("${background}")` } : undefined}>
+            {!background && <ImageIcon size={22} strokeWidth={1.5} />}
+          </div>
+          <div className="bg-actions">
+            <button className="modal-ok" onClick={() => fileRef.current?.click()}>
+              {t('chooseFile')}
+            </button>
+            {background && (
+              <button className="ghost-btn" onClick={() => void onClearBackground()}>
+                {t('removeBg')}
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ''
+              if (!file) return
+              onChooseBackground(file).then(
+                () => setBgError(false),
+                () => setBgError(true)
+              )
+            }}
+          />
+        </div>
+        {bgError && <p className="set-hint err">{t('bgFailed')}</p>}
+        <SliderRow
+          label={t('bgTransparency')}
+          value={settings.bgTransparency}
+          max={100}
+          display={`${settings.bgTransparency}%`}
+          onChange={(v) => onChange({ bgTransparency: v })}
+        />
+        <SliderRow
+          label={t('windowTransparency')}
+          value={settings.windowTransparency}
+          max={60}
+          display={`${settings.windowTransparency}%`}
+          onChange={(v) => onChange({ windowTransparency: v })}
+        />
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={MousePointer2} title={t('cursor')} hint={t('cursorHint')} />
+          <Switch on={settings.customCursor} label={t('cursor')} onToggle={() => onChange({ customCursor: !settings.customCursor })} />
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={Sparkles} title={t('glow')} hint={t('glowHint')} />
+          <Switch on={settings.windowGlow} label={t('glow')} onToggle={() => onChange({ windowGlow: !settings.windowGlow })} />
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={Bell} title={t('notifications')} hint={t('notificationsHint')} />
+          <Switch on={settings.notifications} label={t('notifications')} onToggle={() => onChange({ notifications: !settings.notifications })} />
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={Monitor} title={t('tray')} hint={t('trayHint')} />
+          <Switch on={settings.closeToTray} label={t('tray')} onToggle={() => onChange({ closeToTray: !settings.closeToTray })} />
+        </div>
+      </section>
+
+      <section className="set-card">
+        <Head icon={Cpu} title={t('resources')} hint={t('resourcesHint')} />
+        <ResourceMonitor />
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={Gauge} title={t('lowRam')} hint={t('lowRamHint')} />
+          <Switch on={settings.lowRam} label={t('lowRam')} onToggle={() => onChange({ lowRam: !settings.lowRam })} />
+        </div>
+        <div className="ram-list">
+          {RAM_ITEMS.map((item) => (
+            <div className="ram-item" key={item.field}>
+              <div>
+                <div className="ram-name">{t(item.name)}</div>
+                <div className="ram-sub">{t(item.hint)}</div>
+              </div>
+              <Switch
+                on={!settings.lowRam && settings[item.field]}
+                disabled={settings.lowRam}
+                label={t(item.name)}
+                onToggle={() => {
+                  const patch: Partial<Settings> = {}
+                  patch[item.field] = !settings[item.field]
+                  onChange(patch)
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={ScrollText} title={t('changelog')} hint={t('changelogHint')} />
+          <button className="modal-ok" onClick={onShowChangelog}>
+            {t('show')}
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>CloudPlayer – Tauri-Test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #09090b; color: #f4f3f8;
+    font-family: "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 36px 24px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h1 b { color: #c084fc; }
+  p { color: #9b97ab; margin: 0 0 22px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 8px;
+    background: #14131a; border: 1px solid rgba(255,255,255,.06); border-radius: 10px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #4b4858; flex: none; }
+  .ok .dot { background: #a855f7; box-shadow: 0 0 10px rgba(168,85,247,.7); }
+  .fail .dot { background: #e5484d; }
+  button { margin-top: 14px; padding: 11px 20px; border: 0; border-radius: 22px; color: #fff;
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: linear-gradient(135deg, #7c3aed, #a855f7); }
+  pre { margin-top: 16px; padding: 14px; background: #0f0f13; border-radius: 10px;
+    color: #cfcbe0; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cloud<b>Player</b> – Tauri-Test</h1>
+  <p>Wenn du dieses Fenster siehst, laufen Rust, Tauri und WebView2 auf deinem PC.</p>
+  <div class="row" id="r-tauri"><span class="dot"></span><span>Tauri-Brücke (JavaScript ↔ Rust)</span></div>
+  <div class="row" id="r-load"><span class="dot"></span><span>Rust-Befehl <code>load_library</code></span></div>
+  <div class="row" id="r-info"><span class="dot"></span><span>Rust-Befehl <code>track_info</code> (SoundCloud-Abfrage, braucht Internet)</span></div>
+  <button id="run">Tests ausführen</button>
+  <pre id="out"></pre>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const mark = (id, ok) => { $(id).className = "row " + (ok ? "ok" : "fail"); };
+  const log = (t) => { $("out").textContent += t + "\n"; };
+
+  async function run() {
+    $("out").textContent = "";
+    const invoke = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke;
+    mark("r-tauri", !!invoke);
+    if (!invoke) { log("window.__TAURI__ fehlt."); return; }
+
+    try {
+      const lib = await invoke("load_library");
+      mark("r-load", true);
+      log("load_library: " + (lib ? "Bibliothek gefunden (" + lib.length + " Zeichen)" : "noch keine Bibliothek (normal beim ersten Start)"));
+    } catch (e) { mark("r-load", false); log("load_library Fehler: " + e); }
+
+    try {
+      const info = await invoke("track_info", { url: "https://soundcloud.com/forss/flickermood" });
+      mark("r-info", !!info);
+      log("track_info: " + JSON.stringify(info));
+    } catch (e) { mark("r-info", false); log("track_info Fehler: " + e); }
+  }
+  $("run").addEventListener("click", run);
+  run();
+</script>
+</body>
+</html>
