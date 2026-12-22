@@ -146,6 +146,8 @@
     const preview = document.getElementById('discord-channels');
     const status = document.getElementById('discord-status');
     const online = document.getElementById('discord-online');
+    const publicTextRooms = ["verify", "welcome", "rules", "download"];
+    const publicVoiceRoom = { id: "1584884388359835728", name: "xov0rt.github.io/sync" };
     let loadingDiscord = false;
     async function showDiscordStatus() {
       if (loadingDiscord || document.hidden) return;
@@ -166,8 +168,13 @@
           if (!voiceMembers.has(member.channel_id)) voiceMembers.set(member.channel_id, []);
           voiceMembers.get(member.channel_id).push(member.username);
         }
-        const items = [];
-        for (const channel of [...channels].sort((a, b) => (a?.position ?? 0) - (b?.position ?? 0))) {
+        const items = publicTextRooms.map((name) => {
+          const item = document.createElement("li");
+          item.textContent = "# " + name;
+          return item;
+        });
+        const voiceRooms = channels.some((channel) => channel?.id === publicVoiceRoom.id) ? channels : [publicVoiceRoom, ...channels];
+        for (const channel of [...voiceRooms].sort((a, b) => (a?.position ?? 0) - (b?.position ?? 0))) {
           if (typeof channel?.name !== 'string' || typeof channel.id !== 'string') continue;
           const item = document.createElement('li');
           item.textContent = '◖ ' + channel.name;
@@ -181,9 +188,8 @@
         }
         preview.replaceChildren(...items);
         preview.hidden = !items.length;
-        status.textContent = items.length ? 'Public voice and stage channels · Updated once a minute' : 'No public voice or stage channels shown.';
+        status.textContent = 'Public channels · Voice activity updates once a minute';
       } catch {
-        preview.hidden = true;
         online.hidden = true;
         status.textContent = 'Live voice channels unavailable. Join the server to see all channels.';
         try {
