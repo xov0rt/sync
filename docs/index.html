@@ -106,9 +106,23 @@
       .button { transition: none }
       .button:hover { transform: none }
     }
+    .site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding-block: 18px; border-bottom: 1px solid var(--line) }
+    .site-header nav { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: .9rem; color: var(--muted) }
+    .site-header nav a:hover { color: var(--accent) }
+    .brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 850; font-size: 1.15rem }
+    .brand img { filter: drop-shadow(0 0 7px #ab51efaa) }
   </style>
 </head>
 <body>
+  <header class="wrap site-header">
+    <a class="brand" href="./"><img src="data:image/png;base64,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" width="32" height="32" alt="">sync</a>
+    <nav aria-label="Main navigation">
+      <a href="https://github.com/xov0rt/sync#features">Features</a>
+      <a href="https://github.com/xov0rt/sync/releases">Changelog</a>
+      <a href="#discord">Discord</a>
+      <a href="https://github.com/xov0rt/sync">GitHub</a>
+    </nav>
+  </header>
   <main class="wrap">
     <section class="hero" aria-label="sync showcase">
       <figure id="showcase">
