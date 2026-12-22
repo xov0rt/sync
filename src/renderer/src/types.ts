@@ -1,4 +1,5 @@
 export interface Track {
+  fromSet?: boolean
   url: string
   title: string
   artist: string
@@ -7,7 +8,14 @@ export interface Track {
   cover?: string
 }
 
+export interface TrackRef {
+  plId: string
+  url: string
+}
+
 export interface Playlist {
+  modifiedAt?: number
+  sourceUrl?: string
   id: string
   name: string
   description?: string
@@ -19,7 +27,7 @@ export interface Playlist {
 export type ThemeId = 'default' | 'bw' | 'slopify' | 'winter'
 export type ThemeMode = 'dark' | 'light'
 
-export type Language = 'de' | 'en'
+export type Language = 'de' | 'en' | 'zh' | 'ru' | 'fr'
 
 export interface Settings {
   theme: ThemeId
@@ -35,9 +43,12 @@ export interface Settings {
   bgTransparency: number
   /** Transparenz des ganzen Fensters in Prozent (0 bis 60) */
   windowTransparency: number
+  discordPresence: boolean
   notifications: boolean
-  /** Beim Schließen im Tray weiterlaufen */
-  closeToTray: boolean
+  /** Zusätzlichen Tray-Button anzeigen */
+  minimizeToTray: boolean
+  /** Weiches Scrollen mit Nachlauf */
+  smoothScroll: boolean
   /** Schneefall im Winter-Theme */
   snow: boolean
   /** Lower RAM Usage: schaltet alles Speicherhungrige auf einmal aus */
@@ -52,6 +63,8 @@ export interface Settings {
 }
 
 export interface Library {
+  likedUrls?: string[]
+  recentTracks?: TrackRef[]
   playlists: Playlist[]
   volume: number
   settings?: Settings

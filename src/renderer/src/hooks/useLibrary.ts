@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { Library, Playlist, Settings, Track } from '../types'
+import type { Library, Playlist, Settings, Track, TrackRef } from '../types'
 import { uid } from '../lib/util'
 import { DEFAULT_SETTINGS } from '../lib/themes'
 
 const defaultLibrary = (): Library => ({
-  playlists: [{ id: uid(), name: 'Meine Musik', tracks: [] }],
+  likedUrls: [],
+  playlists: [{ id: uid(), name: 'My Music', tracks: [] }],
   volume: 80,
   settings: DEFAULT_SETTINGS
 })
@@ -12,6 +13,9 @@ const defaultLibrary = (): Library => ({
 function normalize(data: Library | null): Library {
   if (!data || !Array.isArray(data.playlists) || data.playlists.length === 0) return defaultLibrary()
   return {
+    recentTracks: (Array.isArray(data.recentTracks) ? data.recentTracks : [])
+      .filter((entry) => typeof entry?.url === 'string' && typeof entry.plId === 'string').slice(0, 20),
+    likedUrls: Array.isArray(data.likedUrls) ? data.likedUrls : [],
     volume: typeof data.volume === 'number' ? data.volume : 80,
     settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
     playlists: data.playlists.map((p) => ({
@@ -49,6 +53,22 @@ export function useLibrary() {
   const update = (fn: (l: Library) => Library): void => setLib((l) => (l ? fn(l) : l))
 
   return {
+    likedUrls: lib?.likedUrls ?? [],
+    recentTracks: lib?.recentTracks ?? [],
+    recordTrack: (entry: TrackRef) => update((l) => {
+      const history = l.recentTracks ?? []
+      if (history[0]?.url === entry.url && history[0].plId === entry.plId) return l
+      return { ...l, recentTracks: [entry, ...history.filter((item) => item.url !== entry.url)].slice(0, 20) }
+    }),
+    restoreTrack: (plId: string, index: number, track: Track) => update((l) => ({
+      ...l, playlists: l.playlists.map((p) => p.id === plId
+        ? { ...p, modifiedAt: Date.now(), tracks: [...p.tracks.slice(0, index), track, ...p.tracks.slice(index)] }
+        : p)
+    })),
+    toggleLike: (url: string) => update((l) => {
+      const likes = l.likedUrls ?? []
+      return { ...l, likedUrls: likes.includes(url) ? likes.filter((u) => u !== url) : [...likes, url] }
+    }),
     ready: lib !== null,
     playlists: lib?.playlists ?? [],
     volume: lib?.volume ?? 80,
@@ -60,19 +80,24 @@ export function useLibrary() {
       const id = uid()
       update((l) => ({
         ...l,
-        playlists: [...l.playlists, { id, name, tracks: [] }]
+        playlists: [...l.playlists, { id, name, modifiedAt: Date.now(), tracks: [] }]
       }))
       return id
     },
     renamePlaylist: (id: string, name: string) =>
-      update((l) => ({ ...l, playlists: l.playlists.map((p) => (p.id === id ? { ...p, name } : p)) })),
+      update((l) => ({ ...l, playlists: l.playlists.map((p) => (p.id === id ? { ...p, modifiedAt: Date.now(), name } : p)) })),
+    importPlaylist: (name: string, tracks: Track[], sourceUrl: string): string => {
+      const id = uid()
+      update((l) => ({ ...l, playlists: [...l.playlists, { id, name, sourceUrl, modifiedAt: Date.now(), tracks: tracks.map((t) => ({ ...t, fromSet: true })) }] }))
+      return id
+    },
     updatePlaylist: (id: string, patch: Partial<Pick<Playlist, 'name' | 'description' | 'cover'>>) =>
-      update((l) => ({ ...l, playlists: l.playlists.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+      update((l) => ({ ...l, playlists: l.playlists.map((p) => (p.id === id ? { ...p, modifiedAt: Date.now(), ...patch } : p)) })),
     updateTrack: (plId: string, index: number, patch: Partial<Track>) =>
       update((l) => ({
         ...l,
         playlists: l.playlists.map((p) =>
-          p.id === plId ? { ...p, tracks: p.tracks.map((t, i) => (i === index ? { ...t, ...patch } : t)) } : p
+          p.id === plId ? { ...p, modifiedAt: Date.now(), tracks: p.tracks.map((t, i) => (i === index ? { ...t, ...patch } : t)) } : p
         )
       })),
     removePlaylist: (id: string) =>
@@ -80,13 +105,13 @@ export function useLibrary() {
     addTrack: (plId: string, track: Track) =>
       update((l) => ({
         ...l,
-        playlists: l.playlists.map((p) => (p.id === plId ? { ...p, tracks: [...p.tracks, track] } : p))
+        playlists: l.playlists.map((p) => (p.id === plId ? { ...p, modifiedAt: Date.now(), tracks: [...p.tracks, track] } : p))
       })),
     removeTrack: (plId: string, index: number) =>
       update((l) => ({
         ...l,
         playlists: l.playlists.map((p) =>
-          p.id === plId ? { ...p, tracks: p.tracks.filter((_, i) => i !== index) } : p
+          p.id === plId ? { ...p, modifiedAt: Date.now(), tracks: p.tracks.filter((_, i) => i !== index) } : p
         )
       }))
   }

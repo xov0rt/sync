@@ -1,7 +1,13 @@
-use serde::Serialize;
+mod media;
+mod presence;
+use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, path::PathBuf, sync::Mutex, time::Duration};
 use sysinfo::{Pid, ProcessesToUpdate, System};
-use tauri::Manager;
+use tauri::{
+    menu::{Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Emitter, Manager,
+};
 
 #[derive(Serialize)]
 struct TrackInfo {
@@ -56,6 +62,37 @@ fn is_soundcloud_url(url: &str) -> bool {
     ]
     .iter()
     .any(|prefix| url.starts_with(prefix))
+}
+
+/// Follow share links only on SoundCloud hosts. Never request an external redirect.
+#[tauri::command]
+async fn resolve_soundcloud_link(url: String) -> Option<String> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(6))
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        .build()
+        .ok()?;
+    let mut link = reqwest::Url::parse(&url).ok()?;
+    for _ in 0..4 {
+        if !link.as_str().starts_with("https://on.soundcloud.com/") {
+            return None;
+        }
+        let response = client.get(link.clone()).send().await.ok()?;
+        if !response.status().is_redirection() {
+            return None;
+        }
+        let location = response
+            .headers()
+            .get(reqwest::header::LOCATION)?
+            .to_str()
+            .ok()?;
+        link = link.join(location).ok()?;
+        if is_soundcloud_url(link.as_str()) && link.path().len() > 1 {
+            return Some(link.to_string());
+        }
+    }
+    None
 }
 
 /// Titel, Künstler und Cover über SoundClouds oEmbed (in Rust, damit kein CORS stört).
@@ -143,6 +180,9 @@ fn quit_app(app: tauri::AppHandle) {
 }
 
 fn is_allowed_url(url: &str) -> bool {
+    if url == "https://discord.gg/vYraAw9NqH" {
+        return true;
+    }
     [
         "https://soundcloud.com/",
         "https://www.soundcloud.com/",
@@ -236,12 +276,71 @@ fn resource_usage(state: tauri::State<Stats>) -> ResourceUsage {
     }
 }
 
+/// Windows-Benutzername für die Anzeige "c:/name" in der Titelleiste.
+#[tauri::command]
+fn get_username() -> String {
+    std::env::var("USERNAME")
+        .or_else(|_| std::env::var("USER"))
+        .unwrap_or_else(|_| "user".to_string())
+}
+
+const TRAY_ID: &str = "sync-tray";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TrayLabels {
+    show: String,
+    play_pause: String,
+    next: String,
+    prev: String,
+    quit: String,
+}
+
+fn build_tray_menu(app: &tauri::AppHandle, l: &TrayLabels) -> tauri::Result<Menu<tauri::Wry>> {
+    let show = MenuItem::with_id(app, "show", &l.show, true, None::<&str>)?;
+    let toggle = MenuItem::with_id(app, "toggle", &l.play_pause, true, None::<&str>)?;
+    let next = MenuItem::with_id(app, "next", &l.next, true, None::<&str>)?;
+    let prev = MenuItem::with_id(app, "prev", &l.prev, true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let quit = MenuItem::with_id(app, "quit", &l.quit, true, None::<&str>)?;
+    Menu::with_items(app, &[&show, &toggle, &next, &prev, &sep, &quit])
+}
+
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.show();
+        let _ = main.unminimize();
+        let _ = main.set_focus();
+    }
+}
+
+/// Menü-Texte des Tray-Symbols in der gewählten Sprache setzen.
+#[tauri::command]
+fn set_tray_labels(app: tauri::AppHandle, labels: TrayLabels) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let menu = build_tray_menu(&app, &labels).map_err(|e| e.to_string())?;
+        tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Tooltip des Tray-Symbols (laufender Titel).
+#[tauri::command]
+fn set_tray_tooltip(app: tauri::AppHandle, text: String) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_tooltip(Some(text));
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
+        .manage(presence::Presence::default())
         .manage(Stats(Mutex::new(System::new())))
         .setup(|app| {
+            #[cfg(windows)]
+            media::setup(app.handle());
             // Sicherheitsnetz: Falls die Oberfläche nie "fertig" meldet, nach 15 s trotzdem anzeigen
             let handle = app.handle().clone();
             std::thread::spawn(move || {
@@ -255,18 +354,59 @@ pub fn run() {
                     let _ = splash.close();
                 }
             });
+
+            // System Tray: direkt in Rust angelegt, damit das Symbol zuverlässig erscheint
+            let labels = TrayLabels {
+                show: "Open sync".into(),
+                play_pause: "Play / Pause".into(),
+                next: "Next".into(),
+                prev: "Previous".into(),
+                quit: "Quit".into(),
+            };
+            let menu = build_tray_menu(app.handle(), &labels)?;
+            let mut tray = TrayIconBuilder::with_id(TRAY_ID)
+                .tooltip("Sync")
+                .menu(&menu)
+                .menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id().as_ref() {
+                    "show" => show_main(app),
+                    "quit" => app.exit(0),
+                    other => {
+                        let _ = app.emit("tray-action", other.to_string());
+                    }
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            presence::discord_presence,
+            media::set_media_track,
             load_library,
             save_library,
             track_info,
+            resolve_soundcloud_link,
             finish_loading,
             load_background,
             save_background,
             quit_app,
             open_url,
-            resource_usage
+            resource_usage,
+            get_username,
+            set_tray_labels,
+            set_tray_tooltip
         ])
         .run(tauri::generate_context!())
         .expect("Sync konnte nicht gestartet werden");

@@ -1,56 +1,99 @@
-import { useState } from 'react'
-import { Link, Music, Pause, Play, Plus, X } from 'lucide-react'
-import type { Playlist } from '../types'
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Heart, ListPlus, Share2, Link, Music, Pause, Play, Plus, X } from 'lucide-react'
+import type { Playlist, Track } from '../types'
 import { useT } from '../lib/i18n'
-import { artistUrl, openUrl } from '../lib/links'
+import { artistUrl, openUrl, isSoundCloudSet, platform, SC_LINK } from '../lib/links'
 
-const SC_LINK = /^https:\/\/(www\.|m\.)?soundcloud\.com\/\S+$/i
+function SourceTag({ name }: { name: string }) {
+  if (!name) return null
+  return (
+    <span className="source-tag" data-source={name} title={name}>
+      {name === 'SoundCloud' ? (
+        <svg width="16" height="8" viewBox="0 0 44 22" role="img" aria-label="SoundCloud" fill="currentColor">
+          <path d="M22 2.2A11 11 0 0 1 38 12a5 5 0 1 1 1 10H22Z" />
+          <path d="M1 15v4m3-7v9m3-10v10m3-13v13m3-15v15m3-16v16m3-17v17"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      ) : name}
+    </span>
+  )
+}
 
 interface Props {
   playlist: Playlist
+  likedUrls: string[]
+  onLike: (url: string) => void
+  onShare: (url: string) => void
+  onChoosePlaylist: (track: Track, x: number, y: number) => void
   /** Index des laufenden Titels in dieser Playlist, sonst null. */
   currentIndex: number | null
   playing: boolean
   onPlayAll: () => void
   onPlayTrack: (index: number) => void
-  onAddTrack: (url: string) => Promise<void>
+  importProgress: string | null
+  onAddTrack: (url: string) => Promise<boolean>
   onRemoveTrack: (index: number) => void
   /** Rechtsklick auf das Cover eines Titels */
   onTrackContext: (index: number, x: number, y: number) => void
+  /** Anzahl erfolgreich eingefügter Links */
+  onImported: (count: number) => void
 }
 
 export default function PlaylistView({
-  playlist,
+  playlist, likedUrls, onLike, onShare, onChoosePlaylist,
   currentIndex,
   playing,
   onPlayAll,
   onPlayTrack,
   onAddTrack,
+  importProgress,
   onRemoveTrack,
-  onTrackContext
+  onTrackContext,
+  onImported
 }: Props) {
   const tr = useT()
+  // Die Fortschrittsanzeige aktualisiert App häufig. Nur die Aktionen müssen aktuell bleiben.
+  const handlers = { onPlayTrack, onRemoveTrack, onTrackContext, onChoosePlaylist, onLike, onShare }
+  const actions = useRef(handlers)
+  useLayoutEffect(() => { actions.current = handlers })
   const [url, setUrl] = useState('')
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
 
   const submit = async (): Promise<void> => {
-    const link = url.trim()
-    if (!SC_LINK.test(link)) {
-      setStatus(tr('badLink'))
+    // Mehrere Links auf einmal sind erlaubt (getrennt durch Leerzeichen, Komma oder Zeilenumbruch)
+    const links = url
+      .split(/[\s,;]+/)
+      .map((l) => l.trim())
+      .filter(Boolean)
+    const valid = Array.from(new Set(links.filter((l) => SC_LINK.test(l))))
+    if (valid.length === 0) {
+      const name = platform(links[0])
+      setStatus(name && name !== 'SoundCloud' ? tr('unsupportedSource', { name }) : tr('badLink'))
       return
     }
     setBusy(true)
     setStatus(tr('loadingInfo'))
+    let added = 0
     try {
-      await onAddTrack(link)
-      setUrl('')
-      setStatus('')
+      const failed = links.filter((link) => !SC_LINK.test(link))
+      for (const link of valid) {
+        try {
+          if (await onAddTrack(link)) added++
+        } catch {
+          failed.push(link)
+        }
+      }
+      setUrl(failed.join(' '))
+      setStatus(failed.length ? tr('importFailed') : '')
     } finally {
       setBusy(false)
     }
+    if (added > 0) onImported(added)
   }
 
+  const preview = url.trim().split(/[\s,;]+/, 1)[0]
+  const source = preview ? platform(preview) : ''
   const isPlayingHere = playing && currentIndex !== null
 
   return (
@@ -64,6 +107,7 @@ export default function PlaylistView({
           <h1 className="pl-title">{playlist.name}</h1>
           {playlist.description && <div className="pl-desc">{playlist.description}</div>}
           <div className="pl-meta">
+            {playlist.sourceUrl && <SourceTag name={platform(playlist.sourceUrl)} />}
             {playlist.tracks.length === 1 ? tr('tracksOne', { n: 1 }) : tr('tracksMany', { n: playlist.tracks.length })}
           </div>
         </div>
@@ -80,6 +124,7 @@ export default function PlaylistView({
         </button>
         <div className="url-wrap">
           <Link className="url-ic" size={18} strokeWidth={1.75} />
+          <SourceTag name={source} />
           <input
             className="url-input"
             value={url}
@@ -95,54 +140,77 @@ export default function PlaylistView({
           <Plus size={16} strokeWidth={2} />
           <span>{tr('add')}</span>
         </button>
-        {status && <span className="status">{status}</span>}
+        {(importProgress || status) && <span className="status" role="status">{importProgress || status}</span>}
       </div>
 
-      <div className="tracks">
-        {playlist.tracks.length === 0 && <div className="empty">{tr('emptyPlaylist')}</div>}
-        {playlist.tracks.map((track, i) => {
-          const cur = currentIndex === i
-          const cover = track.cover || track.thumb
-          return (
-            <div key={`${track.url}-${i}`} className={`row${cur ? ' cur' : ''}`} onClick={() => onPlayTrack(i)}>
-              <div className="num">
-                {cur && playing ? (
-                  <span className="eq">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                ) : (
-                  i + 1
-                )}
-              </div>
-              <div
-                className="cover-wrap"
-                title={tr('ctxChangeCover')}
-                onContextMenu={(e) => {
-                  e.preventDefault()
+      <TrackList playlist={playlist} likedUrls={likedUrls} currentIndex={currentIndex}
+        playing={playing} actions={actions} />
+    </div>
+  )
+}
+
+type TrackActions = Pick<Props, 'onPlayTrack' | 'onRemoveTrack' | 'onTrackContext' | 'onChoosePlaylist' | 'onLike' | 'onShare'>
+type ListProps = Pick<Props, 'playlist' | 'likedUrls' | 'currentIndex' | 'playing'> & {
+  actions: { readonly current: TrackActions }
+}
+
+const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, playing, actions }: ListProps) {
+  const tr = useT()
+  const likes = useMemo(() => new Set(likedUrls), [likedUrls])
+  const tags = useMemo(() => playlist.tracks.map((track) => ({
+    name: platform(track.url),
+    kind: track.fromSet || isSoundCloudSet(track.url) ? 'PLAYLIST' : 'SONG'
+  })), [playlist.tracks])
+
+  return (
+    <div className="tracks">
+      {playlist.tracks.length === 0 && <div className="empty">{tr('emptyPlaylist')}</div>}
+      {playlist.tracks.map((track, i) => {
+        const liked = likes.has(track.url)
+        const { name, kind } = tags[i]
+        const cur = currentIndex === i
+        const cover = track.cover || track.thumb
+        return (
+          <div key={`${track.url}-${i}`} className={`row${cur ? ' cur' : ''}`} onClick={() => actions.current.onPlayTrack(i)}>
+            <div className="num">
+              {cur && playing ? (
+                <span className="eq">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+              ) : (
+                i + 1
+              )}
+            </div>
+            <div
+              className="cover-wrap"
+              title={tr('ctxChangeCover')}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                actions.current.onTrackContext(i, e.clientX, e.clientY)
+              }}
+            >
+              {cover ? (
+                <img className="cover" src={cover} alt="" loading="lazy" />
+              ) : (
+                <div className="cover ph">
+                  <Music size={20} strokeWidth={1.75} />
+                </div>
+              )}
+            </div>
+            <div className="tt">
+              <button
+                className="t-link t-title"
+                onClick={(e) => {
                   e.stopPropagation()
-                  onTrackContext(i, e.clientX, e.clientY)
+                  openUrl(track.url)
                 }}
               >
-                {cover ? (
-                  <img className="cover" src={cover} alt="" loading="lazy" />
-                ) : (
-                  <div className="cover ph">
-                    <Music size={20} strokeWidth={1.75} />
-                  </div>
-                )}
-              </div>
-              <div className="tt">
-                <button
-                  className="t-link t-title"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    openUrl(track.url)
-                  }}
-                >
-                  {track.title}
-                </button>
+                {track.title}
+              </button>
+              <div className="track-meta">
                 <button
                   className="t-link t-artist"
                   onClick={(e) => {
@@ -150,24 +218,42 @@ export default function PlaylistView({
                     openUrl(artistUrl(track.url) ?? track.url)
                   }}
                 >
-                  {track.artist || 'SoundCloud'}
+                  {track.artist || name}
                 </button>
+                <span className="kind-tag">{kind}</span>
+                <SourceTag name={name} />
               </div>
+            </div>
+            <div className="track-actions" onClick={(e) => e.stopPropagation()}>
+              <button className="icon-btn" aria-pressed={liked} title={tr(liked ? 'unlikeTrack' : 'likeTrack')}
+                aria-label={tr('likeTrack')} onClick={() => actions.current.onLike(track.url)}>
+                <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
+              </button>
+              <button className="icon-btn" title={tr('ctxShare')} aria-label={tr('ctxShare')} onClick={() => actions.current.onShare(track.url)}>
+                <Share2 size={16} />
+              </button>
+              <button className="icon-btn" title={tr('addToList')} aria-label={tr('addToList')}
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  actions.current.onChoosePlaylist(track, rect.left, rect.bottom)
+                }}>
+                <ListPlus size={18} />
+              </button>
               <button
                 className="icon-btn row-del"
                 title={tr('removeTrack')}
                 aria-label={tr('removeTrack')}
                 onClick={(e) => {
                   e.stopPropagation()
-                  onRemoveTrack(i)
+                  actions.current.onRemoveTrack(i)
                 }}
               >
                 <X size={16} strokeWidth={1.75} />
               </button>
             </div>
-          )
-        })}
-      </div>
+          </div>
+        )
+      })}
     </div>
   )
-}
+})

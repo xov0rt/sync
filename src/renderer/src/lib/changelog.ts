@@ -1,17 +1,213 @@
 import type { Lang } from './i18n'
 
+/** Text je Sprache. Deutsch und English sind Pflicht, fehlt eine andere Sprache, gilt English. */
+export type Localized<T> = { de: T; en: T } & Partial<Record<Lang, T>>
+
 export interface ChangelogEntry {
   /** Eindeutige Kennung: Das Fenster erscheint einmal pro neuer Kennung. */
   id: string
   version: string
   /** ISO-Datum */
   date: string
-  title: Record<Lang, string>
-  items: Record<Lang, string[]>
+  title: Localized<string>
+  /** Hervorhebungen können mit ** markiert werden. */
+  items: Localized<string[]>
 }
 
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    "id": "beta-10",
+    "version": "b.0-sync-10",
+    "date": "2026-12-22",
+    "title": {
+      "de": "Discord Rich Presence, Startseite und mehr",
+      "en": "Discord Rich Presence, Home and more",
+      "zh": "Discord Rich Presence、主页及更多更新",
+      "ru": "Discord Rich Presence, главная и другие изменения",
+      "fr": "Discord Rich Presence, accueil et autres nouveautés"
+    },
+    "items": {
+      "de": [
+        "**Discord Rich Presence** · Zeigt beim Hören Titel, Cover und Fortschritt. Der Cover-Link führt zu #welcome.",
+        "**Neue Startseite** · Zeigt zuletzt bearbeitete Playlists und den aktuellen Changelog.",
+        "**Track-Aktionen** · Titel lokal liken, teilen und zu einer Playlist hinzufügen.",
+        "**SoundCloud-Import** · Kurzlinks werden unterstützt. Importierte Playlists erscheinen mit ihren Titeln in der Bibliothek.",
+        "**Kompakte Tags** · Song- und Playlist-Tags leuchten in der Theme-Farbe. SoundCloud hat ein eigenes Wolkensymbol.",
+        "**Winter-Theme** · Schnee bewegt sich flüssiger in drei Ebenen.",
+        "**Titelleiste** · Benutzername, Uhrzeit und Datum wechseln mit einem Fade-in.",
+        "**Performance** · Flüssigeres Scrollen in Playlists und Optimierungen für kleinere Windows-Builds."
+      ],
+      "en": [
+        "**Discord Rich Presence** · Shows the track, artwork, and progress while you listen. The artwork links to #welcome.",
+        "**New Home screen** · See your recently updated playlists and the latest changelog.",
+        "**Track actions** · Like tracks locally, share them, and add them to a playlist.",
+        "**SoundCloud imports** · Short links work, and imported playlists appear in your library with their tracks.",
+        "**Compact tags** · Song and playlist tags glow in the theme color. SoundCloud has its own cloud icon.",
+        "**Winter theme** · Snow drifts more smoothly across three layers.",
+        "**Title bar** · Your username, local time, and date take turns fading in.",
+        "**Performance** · Smoother playlist scrolling and optimizations for smaller Windows builds."
+      ],
+      "zh": [
+        "**Discord Rich Presence** · 播放时显示曲目、封面和进度。点击封面可前往 #welcome。",
+        "**全新主页** · 查看最近更新的播放列表和最新更新日志。",
+        "**曲目操作** · 在本地点赞、分享或将曲目加入播放列表。",
+        "**SoundCloud 导入** · 支持短链接，导入的播放列表及其曲目会出现在音乐库。",
+        "**紧凑标签** · 曲目和播放列表标签使用主题色发光。SoundCloud 使用云朵图标。",
+        "**冬季主题** · 三层飘雪效果更加流畅。",
+        "**标题栏** · 用户名、当地时间和日期轮流淡入。",
+        "**性能** · 播放列表滚动更流畅，并针对更小的 Windows 构建进行了优化。"
+      ],
+      "ru": [
+        "**Discord Rich Presence** · Показывает трек, обложку и прогресс воспроизведения. Обложка ведёт в #welcome.",
+        "**Новая главная** · Недавно изменённые плейлисты и свежий список изменений.",
+        "**Действия с треками** · Ставьте локальные лайки, делитесь треками и добавляйте их в плейлисты.",
+        "**Импорт SoundCloud** · Поддерживаются короткие ссылки. Плейлисты и их треки появляются в библиотеке.",
+        "**Компактные метки** · Метки треков и плейлистов светятся цветом темы. У SoundCloud свой значок облака.",
+        "**Зимняя тема** · Снег плавнее движется в трёх слоях.",
+        "**Строка заголовка** · Имя пользователя, время и дата плавно сменяют друг друга.",
+        "**Производительность** · Плавнее прокрутка плейлистов и оптимизация размера сборок Windows."
+      ],
+      "fr": [
+        "**Discord Rich Presence** · Affiche le titre, la pochette et la progression pendant l’écoute. La pochette ouvre #welcome.",
+        "**Nouvel accueil** · Retrouvez vos playlists récemment modifiées et les dernières nouveautés.",
+        "**Actions sur les titres** · Aimez les titres localement, partagez-les et ajoutez-les à une playlist.",
+        "**Import SoundCloud** · Les liens courts sont pris en charge. Les playlists importées et leurs titres figurent dans la bibliothèque.",
+        "**Étiquettes compactes** · Les étiquettes brillent dans la couleur du thème. SoundCloud a sa propre icône de nuage.",
+        "**Thème hiver** · La neige glisse plus doucement sur trois couches.",
+        "**Barre de titre** · Le nom d’utilisateur, l’heure et la date apparaissent en fondu à tour de rôle.",
+        "**Performances** · Défilement des playlists plus fluide et optimisations pour des builds Windows plus légers."
+      ]
+    }
+  },
+  {
+    id: 'beta-09',
+    version: 'b.0-sync-09',
+    date: '2026-12-14',
+    title: {
+      "de": "Crossfade-Fix",
+      "en": "Crossfade fix",
+      "zh": "淡入淡出修复",
+      "ru": "Исправление кроссфейда",
+      "fr": "Correctif du fondu enchaîné"
+    },
+    items: {
+      "de": [
+            "Crossfade-Fehler behoben: SoundCloud hat den alten Titel pausiert, sobald der nächste startete, deshalb gab es nur einen harten Wechsel",
+            "Crossfade wie bei Spotify: Der nächste Titel wird vorgeladen und startet genau X Sekunden vor Ende, beide Titel blenden dann gleichzeitig aus und ein",
+            "Sanfteres Überblenden mit gleichbleibender Gesamtlautstärke"
+      ],
+      "en": [
+            "Crossfade bug fixed: SoundCloud paused the old track as soon as the next one started, so there was only a hard cut",
+            "Crossfade like Spotify: the next track is preloaded and starts exactly X seconds before the end, then both tracks fade out and in at the same time",
+            "Smoother fading with constant overall loudness"
+      ],
+      "zh": [
+            "修复淡入淡出：下一首开始时 SoundCloud 会暂停上一首，因此只会硬切换",
+            "像 Spotify 一样的淡入淡出：下一首会提前加载，并在结束前恰好 X 秒开始，两首随后同时淡出和淡入",
+            "更柔和的过渡，整体音量保持不变"
+      ],
+      "ru": [
+            "Исправлена ошибка кроссфейда: SoundCloud ставил прежний трек на паузу, как только начинался следующий, поэтому был только резкий переход",
+            "Кроссфейд как в Spotify: следующий трек заранее загружается и стартует ровно за X секунд до конца, затем оба трека одновременно затухают и нарастают",
+            "Более плавное наложение с неизменной общей громкостью"
+      ],
+      "fr": [
+            "Bug du fondu enchaîné corrigé : SoundCloud mettait l'ancien titre en pause dès que le suivant démarrait, d'où une simple coupure",
+            "Fondu enchaîné comme sur Spotify : le titre suivant est préchargé et démarre exactement X secondes avant la fin, puis les deux titres s'estompent et apparaissent en même temps",
+            "Fondu plus doux avec un volume global constant"
+      ]
+    }
+  },
+  {
+    id: 'beta-08',
+    version: 'b.0-sync-08',
+    date: '2026-12-14',
+    title: {
+      "de": "Neue Titelleiste, Crossfade und mehr",
+      "en": "New title bar, crossfade and more",
+      "zh": "新标题栏、淡入淡出等",
+      "ru": "Новая строка заголовка, кроссфейд и не только",
+      "fr": "Nouvelle barre de titre, fondu enchaîné et plus"
+    },
+    items: {
+      "de": [
+            "Rechtsklick auf freien Platz in der Bibliothek: Playlist erstellen oder SoundCloud-Playlist importieren",
+            "Rechtsklick auf eine Playlist: Cover ändern",
+            "Crossfade überarbeitet: weiches Überblenden wie bei Spotify, 0 bis 5 Sekunden",
+            "Lautstärke bleibt bei Songwechsel, Pause und Shuffle jetzt stabil",
+            "Mehr Transparenz bei der Glas-Optik über dem Hintergrund",
+            "Themes: kleingeschriebene Namen ohne Beschreibung, Winter in Schwarz-Weiß mit Schnee auch im Vordergrund",
+            "Neue Titelleiste mit atmendem Glow: Version und c:/benutzername in Pixelschrift",
+            "Neue Einstellung Smooth Scrolling",
+            "Aktiver Tab blendet die Texte der anderen aus, Tabs im Bright-Modus gut lesbar",
+            "Tray-Icon erscheint jetzt zuverlässig, Minimieren in den Tray ist optional",
+            "Das X fragt jetzt, ob Sync wirklich komplett beendet werden soll",
+            "Nach dem Einfügen von Links erscheint eine kurze Meldung mit der Anzahl",
+            "Neue Sprachen: 中文, Русский und Français"
+      ],
+      "en": [
+            "Right-click empty space in the library: create a playlist or import a SoundCloud playlist",
+            "Right-click a playlist: change cover",
+            "Crossfade reworked: smooth fading like Spotify, 0 to 5 seconds",
+            "Volume now stays stable on track changes, pause and shuffle",
+            "More transparency for the glass look over the background",
+            "Themes: lowercase names without descriptions, Winter in black and white with snow in the foreground too",
+            "New title bar with breathing glow: version and c:/username in pixel font",
+            "New setting: Smooth scrolling",
+            "The active tab hides the labels of the others, tabs are easy to read in Bright mode",
+            "Tray icon now appears reliably, minimizing to the tray is optional",
+            "The X now asks whether Sync should really quit completely",
+            "After pasting links a short message shows how many were imported",
+            "New languages: 中文, Русский and Français"
+      ],
+      "zh": [
+            "在音乐库空白处右键：创建播放列表或导入 SoundCloud 播放列表",
+            "右键点击播放列表：更换封面",
+            "重做淡入淡出：像 Spotify 一样平滑过渡，0 到 5 秒",
+            "切换曲目、暂停和随机播放时音量保持稳定",
+            "毛玻璃效果更通透，背景更清晰",
+            "主题：名称改为小写且不再有描述，冬季主题为黑白并在前景也有飘雪",
+            "全新标题栏与呼吸光效：版本号和 c:/用户名，使用像素字体",
+            "新增设置：平滑滚动",
+            "当前标签页会隐藏其他标签的文字，亮色模式下标签清晰可见",
+            "托盘图标现在能稳定显示，最小化到托盘为可选项",
+            "点击 X 时会询问是否真的要完全退出 Sync",
+            "粘贴链接后会弹出简短提示并显示导入数量",
+            "新增语言：中文、Русский 和 Français"
+      ],
+      "ru": [
+            "Правый клик по пустому месту в библиотеке: создать плейлист или импортировать плейлист SoundCloud",
+            "Правый клик по плейлисту: сменить обложку",
+            "Кроссфейд переработан: плавный переход как в Spotify, от 0 до 5 секунд",
+            "Громкость теперь остаётся стабильной при смене трека, паузе и перемешивании",
+            "Больше прозрачности у стеклянного эффекта над фоном",
+            "Темы: названия строчными без описаний, зима в чёрно-белом с падающим снегом и на переднем плане",
+            "Новая строка заголовка с «дышащим» свечением: версия и c:/имя пользователя пиксельным шрифтом",
+            "Новая настройка: плавная прокрутка",
+            "Активная вкладка скрывает подписи остальных, вкладки хорошо читаются в светлом режиме",
+            "Значок в трее теперь появляется надёжно, сворачивание в трей по желанию",
+            "Крестик теперь спрашивает, действительно ли полностью выйти из Sync",
+            "После вставки ссылок появляется короткое сообщение с количеством",
+            "Новые языки: 中文, Русский и Français"
+      ],
+      "fr": [
+            "Clic droit sur un espace vide de la bibliothèque : créer une playlist ou importer une playlist SoundCloud",
+            "Clic droit sur une playlist : changer la pochette",
+            "Fondu enchaîné refait : transition fluide comme sur Spotify, de 0 à 5 secondes",
+            "Le volume reste désormais stable lors des changements de titre, de la pause et de la lecture aléatoire",
+            "Plus de transparence pour l'effet verre au-dessus de l'arrière-plan",
+            "Thèmes : noms en minuscules sans description, Hiver en noir et blanc avec de la neige aussi au premier plan",
+            "Nouvelle barre de titre avec halo « respirant » : version et c:/nom d'utilisateur en police pixel",
+            "Nouveau réglage : défilement fluide",
+            "L'onglet actif masque les libellés des autres, onglets bien lisibles en mode clair",
+            "L'icône de la zone de notification apparaît désormais de façon fiable, réduire vers la zone est facultatif",
+            "La croix demande maintenant si Sync doit vraiment se fermer complètement",
+            "Après avoir collé des liens, un court message indique leur nombre",
+            "Nouvelles langues : 中文, Русский et Français"
+      ]
+    }
+  },
   {
     id: 'beta-07',
     version: 'b.0-sync-07',

@@ -22,14 +22,16 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'default',
   mode: 'dark',
   customCursor: true,
-  language: 'de',
+  language: 'en',
   zoom: 1,
   windowGlow: true,
   crossfade: 0,
   bgTransparency: 40,
   windowTransparency: 0,
+  discordPresence: false,
   notifications: true,
-  closeToTray: true,
+  minimizeToTray: false,
+  smoothScroll: true,
   snow: true,
   lowRam: false,
   ramBlur: true,
@@ -73,6 +75,35 @@ const neutralLight: Vars = {
   'bar-a': '#ffffff',
   'bar-b': '#f5f5f5',
   thumb: '#cfcfcf'
+}
+
+const monochrome = {
+  dark: {
+    ...neutralDark,
+    hover: '#262626',
+    'hover-strong': '#333333',
+    'on-accent': '#0a0a0a',
+    primary: '#ffffff',
+    accent: '#ffffff',
+    accent2: '#d4d4d4',
+    'primary-rgb': '255 255 255',
+    'accent-rgb': '255 255 255',
+    'thumb-hover': '#555555',
+    'hero-end': '#262626'
+  },
+  light: {
+    ...neutralLight,
+    hover: '#e5e5e5',
+    'hover-strong': '#d4d4d4',
+    'on-accent': '#ffffff',
+    primary: '#0a0a0a',
+    accent: '#0a0a0a',
+    accent2: '#404040',
+    'primary-rgb': '10 10 10',
+    'accent-rgb': '10 10 10',
+    'thumb-hover': '#a3a3a3',
+    'hero-end': '#d4d4d4'
+  }
 }
 
 export const THEMES: Record<ThemeId, ThemeDef> = {
@@ -144,32 +175,7 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
     label: 'Black & White',
     description: 'Schwarz und Weiß',
     cursor: '/cursors/bw',
-    dark: {
-      ...neutralDark,
-      hover: '#262626',
-      'hover-strong': '#333333',
-      'on-accent': '#0a0a0a',
-      primary: '#ffffff',
-      accent: '#ffffff',
-      accent2: '#d4d4d4',
-      'primary-rgb': '255 255 255',
-      'accent-rgb': '255 255 255',
-      'thumb-hover': '#555555',
-      'hero-end': '#262626'
-    },
-    light: {
-      ...neutralLight,
-      hover: '#e5e5e5',
-      'hover-strong': '#d4d4d4',
-      'on-accent': '#ffffff',
-      primary: '#0a0a0a',
-      accent: '#0a0a0a',
-      accent2: '#404040',
-      'primary-rgb': '10 10 10',
-      'accent-rgb': '10 10 10',
-      'thumb-hover': '#a3a3a3',
-      'hero-end': '#d4d4d4'
-    }
+    ...monochrome
   },
 
   slopify: {
@@ -224,32 +230,7 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
     description: 'Verschneiter Wald',
     cursor: '/cursors/bw',
     background: '/winter.jpg',
-    dark: {
-      ...neutralDark,
-      hover: '#262626',
-      'hover-strong': '#333333',
-      'on-accent': '#0a0a0a',
-      primary: '#ffffff',
-      accent: '#ffffff',
-      accent2: '#d4d4d4',
-      'primary-rgb': '255 255 255',
-      'accent-rgb': '255 255 255',
-      'thumb-hover': '#555555',
-      'hero-end': '#262626'
-    },
-    light: {
-      ...neutralLight,
-      hover: '#e5e5e5',
-      'hover-strong': '#d4d4d4',
-      'on-accent': '#ffffff',
-      primary: '#0a0a0a',
-      accent: '#0a0a0a',
-      accent2: '#404040',
-      'primary-rgb': '10 10 10',
-      'accent-rgb': '10 10 10',
-      'thumb-hover': '#a3a3a3',
-      'hero-end': '#d4d4d4'
-    }
+    ...monochrome
   }
 }
 

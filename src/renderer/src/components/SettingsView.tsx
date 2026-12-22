@@ -2,11 +2,13 @@ import { useRef, useState } from 'react'
 import {
   ArrowLeftRight,
   Bell,
+  Radio,
   Cpu,
   Gauge,
   Image as ImageIcon,
   Languages,
   Monitor,
+  Mouse,
   MousePointer2,
   ScrollText,
   Sparkles,
@@ -29,7 +31,10 @@ interface Props {
 const ZOOMS = [0.8, 0.9, 1, 1.1, 1.2]
 const LANGUAGES: { id: Lang; label: string }[] = [
   { id: 'de', label: 'Deutsch' },
-  { id: 'en', label: 'English' }
+  { id: 'en', label: 'English' },
+  { id: 'zh', label: '中文' },
+  { id: 'ru', label: 'Русский' },
+  { id: 'fr', label: 'Français' }
 ]
 
 type RamField = 'ramImages' | 'ramBlur' | 'ramCoverBg' | 'ramAnimations' | 'snow'
@@ -155,6 +160,20 @@ export default function SettingsView({
 
       <section className="set-card">
         <div className="set-row">
+          <Head icon={Mouse} title={t('smoothScroll')} hint={t('smoothScrollHint')} />
+          <Switch on={settings.smoothScroll} label={t('smoothScroll')} onToggle={() => onChange({ smoothScroll: !settings.smoothScroll })} />
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
+          <Head icon={Radio} title="Discord Rich Presence" hint={t('discordHint')} />
+          <Switch on={settings.discordPresence} label="Discord Rich Presence" onToggle={() => onChange({ discordPresence: !settings.discordPresence })} />
+        </div>
+      </section>
+
+      <section className="set-card">
+        <div className="set-row">
           <Head icon={Bell} title={t('notifications')} hint={t('notificationsHint')} />
           <Switch on={settings.notifications} label={t('notifications')} onToggle={() => onChange({ notifications: !settings.notifications })} />
         </div>
@@ -163,7 +182,7 @@ export default function SettingsView({
       <section className="set-card">
         <div className="set-row">
           <Head icon={Monitor} title={t('tray')} hint={t('trayHint')} />
-          <Switch on={settings.closeToTray} label={t('tray')} onToggle={() => onChange({ closeToTray: !settings.closeToTray })} />
+          <Switch on={settings.minimizeToTray} label={t('tray')} onToggle={() => onChange({ minimizeToTray: !settings.minimizeToTray })} />
         </div>
       </section>
 

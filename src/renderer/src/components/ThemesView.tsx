@@ -9,11 +9,11 @@ interface Props {
   onChange: (patch: Partial<Settings>) => void
 }
 
-const THEME_KEYS: Record<ThemeId, { name: Key; desc: Key }> = {
-  default: { name: 'themeDefault', desc: 'themeDefaultDesc' },
-  bw: { name: 'themeBw', desc: 'themeBwDesc' },
-  slopify: { name: 'themeSlopify', desc: 'themeSlopifyDesc' },
-  winter: { name: 'themeWinter', desc: 'themeWinterDesc' }
+const THEME_NAMES: Record<ThemeId, Key> = {
+  default: 'themeDefault',
+  bw: 'themeBw',
+  slopify: 'themeSlopify',
+  winter: 'themeWinter'
 }
 
 export default function ThemesView({ settings, onChange }: Props) {
@@ -35,8 +35,7 @@ export default function ThemesView({ settings, onChange }: Props) {
           <i style={{ background: `linear-gradient(135deg, ${pal.primary}, ${pal.accent2})` }} />
           <b style={{ background: pal.muted }} />
         </span>
-        <div className="theme-name">{t(THEME_KEYS[th.id].name)}</div>
-        <div className="theme-sub">{t(THEME_KEYS[th.id].desc)}</div>
+        <div className="theme-name">{t(THEME_NAMES[th.id])}</div>
       </button>
     )
   }
@@ -55,10 +54,7 @@ export default function ThemesView({ settings, onChange }: Props) {
         <div className="special-row">
           <div className="theme-grid special-grid">{SPECIAL_THEMES.map(card)}</div>
           <div className="special-opt">
-            <div className="special-opt-text">
-              <div className="theme-name">{t('snow')}</div>
-              <div className="theme-sub">{t('snowHint')}</div>
-            </div>
+            <div className="theme-name">{t('snow')}</div>
             <Switch on={settings.snow} label={t('snow')} onToggle={() => onChange({ snow: !settings.snow })} />
           </div>
         </div>

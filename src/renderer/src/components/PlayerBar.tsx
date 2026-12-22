@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react'
 import {
+  ListMusic,
   Music,
   Pause,
   Play,
@@ -29,6 +30,8 @@ interface Props {
   repeat: RepeatMode
   onToggle: () => void
   onPrev: () => void
+  queueCount: number
+  onShowQueue: () => void
   onNext: () => void
   onSeek: (ms: number) => void
   onShuffle: () => void
@@ -130,6 +133,9 @@ export default function PlayerBar(p: Props) {
       </div>
 
       <div className="vol">
+        <button className={p.queueCount ? "ctl on" : "ctl"} onClick={p.onShowQueue} title={t('playQueue')} aria-label={t('playQueue')}>
+          <ListMusic size={19} />
+        </button>
         <button className="ctl" onClick={mute} title={p.volume === 0 ? t('unmute') : t('mute')} aria-label={t('mute')}>
           <VolIcon size={20} strokeWidth={1.75} />
         </button>

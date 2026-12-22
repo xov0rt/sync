@@ -1,12 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
+import HomeView from './components/HomeView'
+import TrackBrowser from './components/TrackBrowser'
+import type { Track, TrackRef } from './types'
 import PlaylistView from './components/PlaylistView'
 import PlayerBar from './components/PlayerBar'
 import SettingsView from './components/SettingsView'
 import { useLibrary } from './hooks/useLibrary'
 import { usePlayer } from './hooks/usePlayer'
 import { useBackground } from './hooks/useBackground'
+import { useDiscordPresence } from './hooks/useDiscordPresence'
 import { useNotifications } from './hooks/useNotifications'
 import { useTray } from './hooks/useTray'
 import { titleFromUrl } from './lib/util'
@@ -15,7 +19,13 @@ import { THEMES, applyTheme } from './lib/themes'
 import { effectiveEffects } from './lib/effects'
 import { fileToCover } from './lib/background'
 import { pickImageFile } from './lib/pickImage'
-import { Image as ImageIcon, Pencil, RotateCcw, Share2, Trash2 } from 'lucide-react'
+import { Download, ListMusic, ListPlus, Image as ImageIcon, Pencil, Plus, RotateCcw, Share2, Trash2 } from 'lucide-react'
+import { invoke } from '@tauri-apps/api/core'
+import { isSoundCloudSet, resolveSoundCloudLink } from './lib/links'
+import { fetchSoundCloudSet, type ImportProgress } from './lib/soundcloudImport'
+import { useSmoothScroll } from './hooks/useSmoothScroll'
+import QuitConfirmModal from './components/QuitConfirmModal'
+import ImportPlaylistModal from './components/ImportPlaylistModal'
 import { applyZoom } from './lib/zoom'
 import { LangContext, translate } from './lib/i18n'
 import { LATEST } from './lib/changelog'
@@ -39,9 +49,16 @@ export default function App() {
   const bgUrl = customBg ?? themeBg
   const bgOpacity = customBg ? 1 - lib.settings.bgTransparency / 100 : 0.9
   const [viewId, setViewId] = useState('')
-  const [page, setPage] = useState<Page>('library')
+  const [page, setPage] = useState<Page>('home')
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
   const [details, setDetails] = useState<string | null>(null)
+  const [quitOpen, setQuitOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const [browser, setBrowser] = useState<'search' | 'queue' | null>(null)
+  const [undo, setUndo] = useState<{ plId: string; index: number; track: Track } | null>(null)
+  const importing = useRef(false)
+  const [importProgress, setImportProgress] = useState<ImportProgress | null>(null)
+  const progressText = importProgress && translate(lang, 'importProgress', { n: importProgress.loaded, total: importProgress.total })
   const [toast, setToast] = useState<string | null>(null)
   const [showChangelog, setShowChangelog] = useState(false)
 
@@ -50,6 +67,7 @@ export default function App() {
 
   const togglePlay = (): void => {
     if (cur) player.toggle()
+    else if (player.queue.length) player.next()
     else if (active) void player.playTrack(active.id, 0)
   }
 
@@ -65,10 +83,35 @@ export default function App() {
       prev: translate(lang, 'previous'),
       quit: translate(lang, 'trayQuit')
     },
-    { toggle: togglePlay, next: player.next, prev: player.prev },
+    {
+      toggle: togglePlay, next: player.next, prev: player.prev,
+      play: () => { if (!player.playing) togglePlay() },
+      pause: () => { if (player.playing) player.toggle() }
+    },
     nowLabel
   )
+  const mediaTitle = player.now?.title
+  const mediaArtist = player.now?.artist
+  useEffect(() => {
+    void invoke('set_media_track', { track: mediaTitle ? {
+      title: mediaTitle, artist: mediaArtist ?? '', playing: player.playing
+    } : null }).catch(() => undefined)
+  }, [mediaTitle, mediaArtist, player.playing])
+  useDiscordPresence(lib.settings.discordPresence, player.playing, player.now, player.position, player.duration)
   useNotifications(lib.settings.notifications, player.now, player.playing)
+  useSmoothScroll(lib.settings.smoothScroll)
+
+  const recordTrack = useRef(lib.recordTrack)
+  recordTrack.current = lib.recordTrack
+  useEffect(() => {
+    if (player.lastPlayed) recordTrack.current(player.lastPlayed)
+  }, [player.lastPlayed])
+
+  useEffect(() => {
+    if (!undo) return
+    const id = window.setTimeout(() => setUndo(null), 8000)
+    return () => window.clearTimeout(id)
+  }, [undo])
 
   // Eigener Hintergrund und Fenster-Transparenz
   useEffect(() => {
@@ -134,10 +177,20 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' &&
+          !showChangelog && details === null && !quitOpen && !importOpen) {
+        e.preventDefault()
+        setMenu(null)
+        setBrowser('search')
+        return
+      }
       if (
+        browser !== null ||
         showChangelog ||
         details !== null ||
         menu !== null ||
+        quitOpen ||
+        importOpen ||
         e.code !== 'Space' ||
         el.tagName === 'TEXTAREA' ||
         (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'text')
@@ -165,7 +218,12 @@ export default function App() {
     lib.removePlaylist(id)
   }
 
-  const addTrack = async (url: string): Promise<void> => {
+  const addTrack = async (input: string): Promise<boolean> => {
+    const url = await resolveSoundCloudLink(input)
+    if (isSoundCloudSet(url)) {
+      await importSet(url)
+      return false
+    }
     const plId = active.id
     const info = await window.api.trackInfo(url).catch(() => null)
     lib.addTrack(plId, {
@@ -174,6 +232,7 @@ export default function App() {
       artist: info?.artist ?? '',
       thumb: info?.thumb ?? ''
     })
+    return true
   }
 
   const setVolume = (v: number): void => {
@@ -198,10 +257,16 @@ export default function App() {
     }
   }
 
+  const enqueueNext = (entry: TrackRef): void => {
+    player.playNext(entry)
+    setToast(translate(lang, 'queuedNext'))
+  }
+
   const openTrackMenu = (plId: string, index: number, x: number, y: number): void => {
     const track = lib.playlists.find((p) => p.id === plId)?.tracks[index]
     if (!track) return
     const items: MenuItem[] = [
+      { id: 'next', label: translate(lang, 'playNextTrack'), icon: ListPlus, onClick: () => enqueueNext({ plId, url: track.url }) },
       { id: 'cover', label: translate(lang, 'ctxChangeCover'), icon: ImageIcon, onClick: () => void askCover(plId, index) }
     ]
     if (track.cover) {
@@ -213,6 +278,39 @@ export default function App() {
       })
     }
     setMenu({ x, y, items })
+  }
+
+  const shareTrack = async (url: string): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setToast(translate(lang, 'linkCopied'))
+    } catch {
+      setToast(translate(lang, 'shareFailed'))
+    }
+  }
+
+  const choosePlaylist = (track: Track, x: number, y: number): void => {
+    setMenu({
+      x, y,
+      items: [
+        {
+          id: 'create', label: translate(lang, 'ctxCreatePlaylist'), icon: Plus,
+          onClick: () => {
+            const id = addPlaylist()
+            lib.addTrack(id, track)
+            setDetails(id)
+          }
+        },
+        ...lib.playlists.map((p) => ({
+          id: p.id, label: p.name, icon: ListMusic,
+          disabled: p.tracks.some((item) => item.url === track.url),
+          onClick: () => {
+            lib.addTrack(p.id, track)
+            setToast(translate(lang, 'addedToList', { name: p.name }))
+          }
+        }))
+      ]
+    })
   }
 
   const sharePlaylist = async (id: string): Promise<void> => {
@@ -230,23 +328,90 @@ export default function App() {
     }
   }
 
-  const openPlaylistMenu = (id: string, x: number, y: number): void => {
+  const changePlaylistCover = async (id: string): Promise<void> => {
+    const file = await pickImageFile()
+    if (!file) return
+    try {
+      lib.updatePlaylist(id, { cover: await fileToCover(file) })
+    } catch {
+      setToast(translate(lang, 'bgFailed'))
+    }
+  }
+
+  const importSet = async (input: string): Promise<void> => {
+    if (importing.current) throw new Error('An import is already in progress')
+    importing.current = true
+    try {
+      const url = await resolveSoundCloudLink(input)
+      if (!isSoundCloudSet(url)) throw new Error('Expected a SoundCloud playlist')
+      const [{ tracks, total }, info] = await Promise.all([
+        fetchSoundCloudSet(url, setImportProgress), window.api.trackInfo(url).catch(() => null)
+      ])
+      const id = lib.importPlaylist(info?.title || translate(lang, 'importedPlaylistName'), tracks, url)
+      setViewId(id)
+      setPage('library')
+      setImportOpen(false)
+      const n = tracks.length
+      setToast(n < total ? translate(lang, 'importPartial', { n, total, missing: total - n })
+        : n === 1 ? translate(lang, 'importedTracksOne') : translate(lang, 'importedTracks', { n }))
+    } finally {
+      importing.current = false
+      setImportProgress(null)
+    }
+  }
+
+  const openLibraryMenu = (x: number, y: number): void => {
     setMenu({
       x,
       y,
       items: [
-        { id: 'edit', label: translate(lang, 'ctxEditDetails'), icon: Pencil, onClick: () => setDetails(id) },
-        { id: 'share', label: translate(lang, 'ctxShare'), icon: Share2, onClick: () => void sharePlaylist(id) },
         {
-          id: 'delete',
-          label: translate(lang, 'ctxDelete'),
-          icon: Trash2,
-          danger: true,
-          disabled: lib.playlists.length <= 1,
-          onClick: () => removePlaylist(id)
+          id: 'create',
+          label: translate(lang, 'ctxCreatePlaylist'),
+          icon: Plus,
+          onClick: () => {
+            const id = lib.addPlaylist(translate(lang, 'newPlaylistName'))
+            setViewId(id)
+            setPage('library')
+            setDetails(id) // gleich Name und Cover vergeben
+          }
+        },
+        {
+          id: 'import',
+          label: translate(lang, 'ctxImportPlaylist'),
+          icon: Download,
+          onClick: () => setImportOpen(true)
         }
       ]
     })
+  }
+
+  const openPlaylistMenu = (id: string, x: number, y: number): void => {
+    const pl = lib.playlists.find((p) => p.id === id)
+    const items: MenuItem[] = [
+      { id: 'cover', label: translate(lang, 'ctxChangePlaylistCover'), icon: ImageIcon, onClick: () => void changePlaylistCover(id) }
+    ]
+    if (pl?.cover) {
+      items.push({
+        id: 'resetcover',
+        label: translate(lang, 'ctxResetCover'),
+        icon: RotateCcw,
+        onClick: () => lib.updatePlaylist(id, { cover: undefined })
+      })
+    }
+    items.push(
+      { id: 'edit', label: translate(lang, 'ctxEditDetails'), icon: Pencil, onClick: () => setDetails(id) },
+      { id: 'share', label: translate(lang, 'ctxShare'), icon: Share2, onClick: () => void sharePlaylist(id) },
+      {
+        id: 'delete',
+        label: translate(lang, 'ctxDelete'),
+        icon: Trash2,
+        danger: true,
+        disabled: lib.playlists.length <= 1,
+        onClick: () => removePlaylist(id)
+      }
+    )
+    setMenu({ x, y, items })
   }
 
   return (
@@ -254,7 +419,12 @@ export default function App() {
     <div className="app">
       <div className="app-bg" style={bgUrl ? { backgroundImage: `url("${bgUrl}")`, opacity: bgOpacity } : undefined} />
       {fx.snow && theme.id === 'winter' && <div className="snow" />}
-      <TitleBar page={page} onSelectPage={setPage} closeToTray={lib.settings.closeToTray} />
+      <TitleBar
+        page={page}
+        onSelectPage={setPage}
+        minimizeToTray={lib.settings.minimizeToTray}
+        onRequestClose={() => setQuitOpen(true)}
+      />
       <div className="content">
         <Sidebar
           playlists={lib.playlists}
@@ -267,6 +437,7 @@ export default function App() {
           onRename={lib.renamePlaylist}
           onRemove={removePlaylist}
           onContext={openPlaylistMenu}
+          onEmptyContext={openLibraryMenu}
         />
         <main className="panel main">
           <div
@@ -274,7 +445,13 @@ export default function App() {
             style={art ? { backgroundImage: `url("${art.replace(/"/g, '%22')}")` } : undefined}
           />
           <div className="main-tint" />
-          {page === 'themes' ? (
+          {page === 'home' ? (
+            <HomeView playlists={lib.playlists} history={lib.recentTracks} onSearch={() => setBrowser('search')}
+              onPlay={(id, index) => void player.playTrack(id, index)} onContext={openPlaylistMenu} onSelect={(id) => {
+              setViewId(id)
+              setPage('library')
+            }} />
+          ) : page === 'themes' ? (
             <ThemesView settings={lib.settings} onChange={lib.updateSettings} />
           ) : page === 'help' ? (
             <HelpView />
@@ -291,15 +468,24 @@ export default function App() {
           <PlaylistView
             key={active.id}
             playlist={active}
+            likedUrls={lib.likedUrls}
+            onLike={lib.toggleLike}
+            onShare={shareTrack}
+            onChoosePlaylist={choosePlaylist}
             currentIndex={playingHere ? (cur?.idx ?? null) : null}
             playing={player.playing}
             onPlayAll={() => (playingHere ? player.toggle() : void player.playTrack(active.id, 0))}
             onPlayTrack={(i) => void player.playTrack(active.id, i)}
             onAddTrack={addTrack}
+            importProgress={importOpen ? null : progressText}
             onTrackContext={(i, x, y) => openTrackMenu(active.id, i, x, y)}
+            onImported={(n) => setToast(n === 1 ? translate(lang, 'importedOne') : translate(lang, 'importedMany', { n }))}
             onRemoveTrack={(i) => {
+              const track = active.tracks[i]
+              if (!track) return
               player.onTrackRemoved(active.id, i)
               lib.removeTrack(active.id, i)
+              setUndo({ plId: active.id, index: i, track })
             }}
           />
           )}
@@ -316,6 +502,8 @@ export default function App() {
         onToggle={togglePlay}
         onPrev={player.prev}
         onNext={player.next}
+        queueCount={player.queue.length}
+        onShowQueue={() => setBrowser('queue')}
         onSeek={player.seek}
         onShuffle={player.toggleShuffle}
         onRepeat={player.cycleRepeat}
@@ -328,6 +516,8 @@ export default function App() {
       />
       <iframe ref={player.frameRefs[0]} className="sc-frame" title="SoundCloud-Audio A" allow="autoplay" />
       <iframe ref={player.frameRefs[1]} className="sc-frame" title="SoundCloud-Audio B" allow="autoplay" />
+      {theme.id === 'winter' && <div className="frost" />}
+      {fx.snow && theme.id === 'winter' && <div className="snow-front" />}
       {showChangelog && <ChangelogModal entry={LATEST} onClose={closeChangelog} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       {detailsPl && (
@@ -337,7 +527,22 @@ export default function App() {
           onClose={() => setDetails(null)}
         />
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {browser && <TrackBrowser key={browser} mode={browser} playlists={lib.playlists} queue={player.queue}
+        onPlay={(id, index) => void player.playTrack(id, index)} onQueue={enqueueNext} onRemove={player.removeQueued}
+        onClose={() => setBrowser(null)} />}
+      {importOpen && <ImportPlaylistModal progress={progressText} onImport={importSet} onClose={() => setImportOpen(false)} />}
+      {quitOpen && <QuitConfirmModal onConfirm={() => void invoke('quit_app')} onCancel={() => setQuitOpen(false)} />}
+      {(undo || toast) && (
+        <div className="toast" role="status">
+          <span className="toast-dot" />
+          {undo ? translate(lang, 'trackRemoved') : toast}
+          {undo && <button className="link" onClick={() => {
+            player.onTrackRestored(undo.plId, undo.index)
+            lib.restoreTrack(undo.plId, undo.index, undo.track)
+            setUndo(null)
+          }}>{translate(lang, 'undo')}</button>}
+        </div>
+      )}
       <div className="window-glow" aria-hidden="true" />
     </div>
     </LangContext.Provider>

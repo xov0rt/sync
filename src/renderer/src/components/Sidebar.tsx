@@ -12,9 +12,11 @@ interface Props {
   onRemove: (id: string) => void
   /** Rechtsklick auf eine Playlist */
   onContext: (id: string, x: number, y: number) => void
+  /** Rechtsklick auf freien Platz in der Bibliothek */
+  onEmptyContext: (x: number, y: number) => void
 }
 
-export default function Sidebar({ playlists, activeId, onSelect, onAdd, onRename, onRemove, onContext }: Props) {
+export default function Sidebar({ playlists, activeId, onSelect, onAdd, onRename, onRemove, onContext, onEmptyContext }: Props) {
   const t = useT()
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -53,7 +55,13 @@ export default function Sidebar({ playlists, activeId, onSelect, onAdd, onRename
     )
 
   return (
-    <aside className="panel sidebar">
+    <aside
+      className="panel sidebar"
+      onContextMenu={(e) => {
+        e.preventDefault()
+        onEmptyContext(e.clientX, e.clientY)
+      }}
+    >
       <div className="lib-head">
         <span className="lib-title">
           <Library size={18} strokeWidth={1.75} />
@@ -73,6 +81,7 @@ export default function Sidebar({ playlists, activeId, onSelect, onAdd, onRename
             onDoubleClick={() => startEdit(p)}
             onContextMenu={(e) => {
               e.preventDefault()
+              e.stopPropagation()
               onContext(p.id, e.clientX, e.clientY)
             }}
           >

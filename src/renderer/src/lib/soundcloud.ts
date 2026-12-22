@@ -24,6 +24,7 @@ export interface SCWidget {
   getSounds(cb: (sounds: SCSound[]) => void): void
   getCurrentSoundIndex(cb: (index: number) => void): void
   getPosition(cb: (ms: number) => void): void
+  getVolume(cb: (volume: number) => void): void
 }
 
 export interface SCStatic {

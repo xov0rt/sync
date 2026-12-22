@@ -4,6 +4,8 @@ import type { ChangelogEntry } from '../lib/changelog'
 import { useLang, useT } from '../lib/i18n'
 import { CONTACT_URL, openUrl } from '../lib/links'
 
+const LOCALES = { de: 'de-DE', en: 'en-US', zh: 'zh-CN', ru: 'ru-RU', fr: 'fr-FR' } as const
+
 interface Props {
   entry: ChangelogEntry
   onClose: () => void
@@ -12,7 +14,6 @@ interface Props {
 /** Pop-up mit den Neuerungen: dunkelt den Player ab, schließt mit X, Esc, Klick daneben oder Button. */
 export default function ChangelogModal({ entry, onClose }: Props) {
   const t = useT()
-  const lang = useLang()
   const closeRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -26,12 +27,6 @@ export default function ChangelogModal({ entry, onClose }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const date = new Date(entry.date).toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-US', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  })
-
   return (
     <div
       className="modal-backdrop"
@@ -44,31 +39,7 @@ export default function ChangelogModal({ entry, onClose }: Props) {
           <X size={18} strokeWidth={1.75} />
         </button>
 
-        <div className="cl-kicker">
-          <span className="blink-dot" />
-          {t('whatsNew')}
-        </div>
-        <h2 id="changelog-title">{entry.title[lang]}</h2>
-        <div className="cl-version">
-          <span className="version-badge small">{entry.version}</span>
-          <span className="cl-date">{date}</span>
-        </div>
-
-        <ul className="cl-list">
-          {entry.items[lang].map((text, i) => (
-            <li key={text}>
-              <span className="dot-sm" style={{ animationDelay: `${i * 0.35}s` }} />
-              <span>{text}</span>
-            </li>
-          ))}
-        </ul>
-
-        <p className="cl-feedback">
-          {t('feedbackNote')}{' '}
-          <button className="link" onClick={() => openUrl(CONTACT_URL)}>
-            @vampyrska
-          </button>
-        </p>
+        <ChangelogContent entry={entry} />
 
         <div className="modal-foot">
           <button className="modal-ok" onClick={onClose}>
@@ -77,5 +48,49 @@ export default function ChangelogModal({ entry, onClose }: Props) {
         </div>
       </div>
     </div>
+  )
+}
+
+export function ChangelogContent({ entry, inline = false }: { entry: ChangelogEntry; inline?: boolean }) {
+  const t = useT()
+  const lang = useLang()
+  const date = new Date(entry.date).toLocaleDateString(LOCALES[lang], {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })
+
+  return (
+    <>
+      <div className="cl-kicker">
+        <span className="blink-dot" />
+        {t('whatsNew')}
+      </div>
+      <h2 id={inline ? undefined : 'changelog-title'}>{entry.title[lang] ?? entry.title.en}</h2>
+      <div className="cl-version">
+        <span className="version-badge small">{entry.version}</span>
+        <span className="cl-date">{date}</span>
+      </div>
+
+      <ul className="cl-list" role="list">
+        {(entry.items[lang] ?? entry.items.en).map((text) => (
+          <li key={text}>
+            <span className="cl-marker" aria-hidden="true">-</span>
+            <span>
+              {text.split(/\*\*(.+?)\*\*/).map((part, index) =>
+                index % 2 === 1 ? <strong key={index}>{part}</strong> : part
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <p className="cl-feedback">
+        {t('feedbackNote')}{' '}
+        <button className="link" onClick={() => openUrl(CONTACT_URL)}>
+          @vampyrska
+        </button>
+      </p>
+    </>
   )
 }

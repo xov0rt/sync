@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { loadWidgetApi, type SCStatic, type SCWidget } from '../lib/soundcloud'
 import { hiRes } from '../lib/util'
-import type { Playlist, RepeatMode } from '../types'
+import type { Playlist, RepeatMode, TrackRef } from '../types'
 
 export interface Now {
   title: string
@@ -24,13 +24,53 @@ interface Deck {
   manualStart: boolean
 }
 
+interface PendingFade {
+  from: number
+  to: number
+  seconds: number
+}
+
+interface QueuedTrack extends TrackRef {
+  id: number
+}
+
+interface Preload {
+  queueId?: number
+  plId: string
+  idx: number
+  deck: number
+  /** Der nächste Titel ist geladen und wartet pausiert auf seinen Einsatz */
+  ready: boolean
+}
+
+/** Index des nächsten Titels, null = Ende der Liste (ohne Wiederholung). */
+function pickNext(cur: number, len: number, shuffle: boolean, repeat: RepeatMode, auto: boolean): number | null {
+  if (len === 0) return null
+  if (auto && repeat === 'one') return cur
+  if (shuffle && len > 1) {
+    let n = cur
+    while (n === cur) n = Math.floor(Math.random() * len)
+    return n
+  }
+  const n = cur + 1
+  if (n >= len) return auto && repeat === 'off' ? null : 0
+  return n
+}
+
 const embedUrl = (url: string, autoPlay: boolean): string =>
-  `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=${autoPlay}&hide_related=true&visual=false`
+  `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=${autoPlay}&single_active=false&hide_related=true&visual=false`
 
 /**
  * Steuert zwei (unsichtbare) SoundCloud-Widgets ("Decks"). Normalerweise spielt nur eines.
- * Für den Crossfade startet der nächste Titel auf dem anderen Deck, während das erste ausblendet.
- * Die gesamte Oberfläche bleibt eigenes React-UI, die Widgets liefern nur Ton und Metadaten.
+ *
+ * Crossfade (wie bei Spotify): Der nächste Titel wird schon während des laufenden vorgeladen (pausiert,
+ * Lautstärke 0). Genau X Sekunden vor dem Ende startet er, und beide Titel laufen gleichzeitig: der alte
+ * blendet aus, der neue ein ("Equal-Power", die Gesamtlautstärke bleibt gleich). Die Player dürfen sich dafür
+ * nicht gegenseitig pausieren (SoundCloud-Parameter single_active=false). Ist der nächste Titel noch nicht
+ * geladen, greift ein Ersatzweg mit gemessener Ladezeit.
+ *
+ * Lautstärke: Die Widgets setzen ihre Lautstärke gern selbst zurück (neuer Titel, Pause). Deshalb wird
+ * sie bei jedem Start und regelmäßig während der Wiedergabe geprüft und korrigiert.
  */
 export function usePlayer(playlists: Playlist[], volume: number, crossfade: number) {
   const frame0 = useRef<HTMLIFrameElement>(null)
@@ -42,6 +82,13 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   const active = useRef(0)
   const fadeTimer = useRef<number | null>(null)
   const fadeDone = useRef<(() => void) | null>(null)
+  const pendingFade = useRef<PendingFade | null>(null)
+  const preload = useRef<Preload | null>(null)
+  const pendingTimer = useRef<number | null>(null)
+  const loadStartedAt = useRef(0)
+  const latency = useRef(1500) // gemessene Ladezeit des nächsten Titels in ms
+  const lastVolCheck = useRef(0)
+  const durRef = useRef(0)
   const triggered = useRef(false) // Crossfade für den laufenden Titel schon ausgelöst
   const isSet = useRef(false) // laufender Titel ist ein Set (dort kein Crossfade)
 
@@ -51,6 +98,14 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   const [duration, setDuration] = useState(0)
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('off')
+  const [lastPlayed, setLastPlayed] = useState<TrackRef | null>(null)
+  const [queue, setQueue] = useState<QueuedTrack[]>([])
+  const queueRef = useRef<QueuedTrack[]>([])
+  const queueId = useRef(0)
+  const updateQueue = (entries: QueuedTrack[]): void => {
+    queueRef.current = entries
+    setQueue(entries)
+  }
   const [now, setNow] = useState<Now | null>(null)
 
   // Aktueller Zustand für Widget-Callbacks, die nur einmal gebunden werden
@@ -85,15 +140,143 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       f.gain = 1
       decks.current[to].gain = 1
       applyVolume(to)
+      preloadNext()
     }
     fadeTimer.current = window.setInterval(() => {
       const p = Math.min(1, (performance.now() - start) / ms)
-      decks.current[from].gain = 1 - p
-      decks.current[to].gain = p
+      // Equal-Power: beide Titel zusammen klingen die ganze Zeit gleich laut
+      decks.current[from].gain = Math.cos((p * Math.PI) / 2)
+      decks.current[to].gain = Math.sin((p * Math.PI) / 2)
       applyVolume(from)
       applyVolume(to)
       if (p >= 1) finishFade()
-    }, 60)
+    }, 50)
+  }
+
+  /** Der neue Titel spielt jetzt: Überblenden starten. */
+  const startPendingFade = (): void => {
+    if (pendingTimer.current !== null) {
+      window.clearTimeout(pendingTimer.current)
+      pendingTimer.current = null
+    }
+    const p = pendingFade.current
+    pendingFade.current = null
+    if (p) crossfadeTo(p.from, p.to, p.seconds)
+  }
+
+  /** Wartender Crossfade wird abgebrochen: der alte Titel stoppt. */
+  const settlePending = (): void => {
+    if (pendingTimer.current !== null) {
+      window.clearTimeout(pendingTimer.current)
+      pendingTimer.current = null
+    }
+    const p = pendingFade.current
+    pendingFade.current = null
+    if (p) {
+      const old = decks.current[p.from]
+      old.widget?.pause()
+      old.gain = 1
+    }
+  }
+
+  /** Verwirft den vorgeladenen Titel (z. B. nach manuellem Wechsel). */
+  const discardPreload = (): void => {
+    const pl = preload.current
+    preload.current = null
+    if (pl && pl.deck !== active.current) {
+      const d = decks.current[pl.deck]
+      d.widget?.pause()
+      d.gain = 1
+      d.manualStart = false
+    }
+  }
+
+  const nextQueued = () => {
+    for (const entry of queueRef.current) {
+      const playlist = live.current.playlists.find((p) => p.id === entry.plId)
+      const idx = playlist?.tracks.findIndex((t) => t.url === entry.url) ?? -1
+      if (idx >= 0) return { plId: entry.plId, idx, queueId: entry.id }
+    }
+    return null
+  }
+
+  const consumeQueue = (id: number): void => {
+    const index = queueRef.current.findIndex((entry) => entry.id === id)
+    if (index >= 0) updateQueue(queueRef.current.slice(index + 1))
+  }
+
+  /** Lädt den nächsten Titel pausiert und leise auf dem freien Deck vor. */
+  const preloadNext = (): void => {
+    const { playlists, current, shuffle, repeat, crossfade } = live.current
+    if (crossfade <= 0 || !current || preload.current || fadeTimer.current !== null || pendingFade.current) return
+    const queued = nextQueued()
+    const plId = queued?.plId ?? current.plId
+    const list = playlists.find((p) => p.id === plId)?.tracks ?? []
+    const idx = queued?.idx ?? pickNext(current.idx, list.length, shuffle, repeat, true)
+    if (idx === null) return
+    const track = list[idx]
+    const deckIdx = 1 - active.current
+    const pl: Preload = { plId, idx, deck: deckIdx, ready: false, queueId: queued?.queueId }
+    preload.current = pl
+    void loadWidgetApi()
+      .then((SC) => {
+        if (preload.current !== pl) return
+        const frame = (deckIdx === 0 ? frame0 : frame1).current
+        if (!frame) {
+          preload.current = null
+          return
+        }
+        const deck = decks.current[deckIdx]
+        deck.gain = 0
+        deck.manualStart = false
+        if (!deck.widget) {
+          frame.src = embedUrl(track.url, false)
+          deck.widget = SC.Widget(frame)
+          bind(deckIdx, deck.widget, SC)
+        } else {
+          deck.widget.load(track.url, {
+            auto_play: false,
+            single_active: false,
+            hide_related: true,
+            visual: false,
+            callback: () => {
+              if (preload.current === pl) {
+                pl.ready = true
+                applyVolume(deckIdx)
+              }
+            }
+          })
+        }
+      })
+      .catch(() => {
+        if (preload.current === pl) preload.current = null
+      })
+  }
+
+  /** Startet den vorgeladenen Titel sofort und überblendet. */
+  const startPreloaded = (): void => {
+    const pl = preload.current
+    if (!pl) return
+    preload.current = null
+    const track = live.current.playlists.find((p) => p.id === pl.plId)?.tracks[pl.idx]
+    const deck = decks.current[pl.deck]
+    if (!track || !deck.widget) return
+    if (pl.queueId !== undefined) consumeQueue(pl.queueId)
+    live.current.current = { plId: pl.plId, idx: pl.idx }
+    const prev = active.current
+    active.current = pl.deck
+    triggered.current = false
+    isSet.current = false
+    durRef.current = 0
+    setCurrent({ plId: pl.plId, idx: pl.idx })
+    setPosition(0)
+    setDuration(0)
+    setNow({ title: track.title, artist: track.artist, art: track.thumb, url: track.url })
+    deck.gain = 0
+    deck.manualStart = false
+    applyVolume(pl.deck)
+    deck.widget.play()
+    crossfadeTo(prev, pl.deck, live.current.crossfade)
   }
 
   const startManual = (i: number): void => {
@@ -107,14 +290,32 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   const bind = (i: number, w: SCWidget, SC: SCStatic): void => {
     const E = SC.Widget.Events
     w.bind(E.READY, () => {
+      const pre = preload.current
+      if (pre && pre.deck === i) {
+        // Vorgeladener Titel: leise bereithalten, gestartet wird erst zum Crossfade-Zeitpunkt
+        pre.ready = true
+        applyVolume(i)
+        return
+      }
       applyVolume(i)
       startManual(i)
     })
     w.bind(E.PLAY, () => {
       if (i !== active.current) return
       setPlaying(true)
+      const current = live.current.current
+      const track = live.current.playlists.find((p) => p.id === current?.plId)?.tracks[current?.idx ?? -1]
+      if (current && track) setLastPlayed({ plId: current.plId, url: track.url })
+      applyVolume(i) // Widgets setzen die Lautstärke gern zurück
+      const p = pendingFade.current
+      if (p && p.to === i) {
+        const measured = performance.now() - loadStartedAt.current
+        latency.current = Math.min(4000, Math.max(400, latency.current * 0.5 + measured * 0.5))
+        startPendingFade()
+      }
       w.getCurrentSound((s) => {
         if (!s) return
+        durRef.current = s.duration || 0
         setDuration(s.duration || 0)
         setNow({
           title: s.title,
@@ -125,6 +326,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       })
       w.getSounds((list) => {
         isSet.current = list.length > 1
+        if (!isSet.current) preloadNext()
       })
     })
     w.bind(E.PAUSE, () => {
@@ -133,13 +335,33 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     w.bind(E.PLAY_PROGRESS, (e) => {
       if (i !== active.current) return
       setPosition(e.currentPosition)
-      const total = e.relativePosition > 0 ? e.currentPosition / e.relativePosition : 0
+      const total = durRef.current || (e.relativePosition > 0 ? e.currentPosition / e.relativePosition : 0)
       setDuration((d) => d || total)
+
+      // Lautstärke regelmäßig prüfen und bei Abweichung korrigieren
+      const t = performance.now()
+      if (t - lastVolCheck.current > 1500 && fadeTimer.current === null && !pendingFade.current) {
+        lastVolCheck.current = t
+        const want = Math.round(live.current.volume * decks.current[i].gain)
+        w.getVolume((v) => {
+          if (Math.abs(v - want) > 1) w.setVolume(want)
+        })
+      }
+
+      // Crossfade: Startet genau X Sekunden vor dem Ende (Spotify). Ohne vorgeladenen Titel etwas früher.
       const cf = live.current.crossfade
-      if (cf > 0 && !triggered.current && !isSet.current && total > 0) {
-        if (e.currentPosition > 1500 && e.currentPosition >= total - cf * 1000 - 300) {
+      if (cf > 0 && !triggered.current && !isSet.current && total > 0 && e.currentPosition > 1500) {
+        if (!preload.current) preloadNext()
+        const fast = !!preload.current && preload.current.ready
+        const lead = fast ? cf * 1000 : cf * 1000 + latency.current + 200
+        if (total > lead * 1.4 && e.currentPosition >= total - lead) {
           triggered.current = true
-          advanceRef.current(true, true)
+          if (fast) {
+            startPreloaded()
+          } else {
+            discardPreload()
+            advanceRef.current(true, true)
+          }
         }
       }
     })
@@ -155,20 +377,24 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     })
   }
 
-  const playTrack = useCallback(async (plId: string, idx: number): Promise<void> => {
+  const playTrack = useCallback(async (plId: string, idx: number, automaticFade = false): Promise<void> => {
     const track = live.current.playlists.find((p) => p.id === plId)?.tracks[idx]
     if (!track) return
+    live.current.current = { plId, idx }
     setCurrent({ plId, idx })
     setPosition(0)
     setDuration(0)
     setNow({ title: track.title, artist: track.artist, art: track.thumb, url: track.url })
     triggered.current = false
     isSet.current = false
+    durRef.current = 0
     try {
       const SC = await loadWidgetApi()
       const cf = live.current.crossfade
+      settlePending()
+      discardPreload()
       const prev = active.current
-      const fading = cf > 0 && live.current.playing && decks.current[prev].widget !== null
+      const fading = automaticFade && cf > 0 && live.current.playing && decks.current[prev].widget !== null
       finishFade()
       const next = fading ? 1 - prev : prev
       const frame = (next === 0 ? frame0 : frame1).current
@@ -177,22 +403,26 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       const deck = decks.current[next]
       deck.gain = fading ? 0 : 1
       deck.manualStart = fading
+      loadStartedAt.current = performance.now()
+      if (fading) {
+        // Der alte Titel läuft weiter, bis der neue wirklich spielt (PLAY-Ereignis). Erst dann wird überblendet.
+        pendingFade.current = { from: prev, to: next, seconds: cf }
+        pendingTimer.current = window.setTimeout(startPendingFade, 8000) // Sicherheitsnetz
+      }
       if (!deck.widget) {
         frame.src = embedUrl(track.url, !fading)
         deck.widget = SC.Widget(frame)
         bind(next, deck.widget, SC)
-      } else if (fading) {
+      } else {
         deck.widget.load(track.url, {
-          auto_play: false,
+          auto_play: !fading,
+          single_active: false,
           hide_related: true,
           visual: false,
-          callback: () => startManual(next)
+          callback: () => (fading ? startManual(next) : applyVolume(next))
         })
-      } else {
-        deck.widget.load(track.url, { auto_play: true, hide_related: true, visual: false })
       }
-      if (fading) crossfadeTo(prev, next, cf)
-      else decks.current[1 - next].widget?.pause()
+      if (!fading) decks.current[1 - next].widget?.pause()
     } catch (err) {
       console.error(err)
     }
@@ -202,29 +432,20 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   const advance = useCallback(
     (auto: boolean, early = false): void => {
       const { playlists, current, shuffle, repeat } = live.current
-      if (!current) return
-      const list = playlists.find((p) => p.id === current.plId)?.tracks ?? []
-      if (list.length === 0) return
-      if (auto && repeat === 'one') {
-        void playTrack(current.plId, current.idx)
+      const queued = nextQueued()
+      if (queued) {
+        consumeQueue(queued.queueId)
+        void playTrack(queued.plId, queued.idx, auto && early)
         return
       }
-      let next = 0
-      if (shuffle && list.length > 1) {
-        do {
-          next = Math.floor(Math.random() * list.length)
-        } while (next === current.idx)
-      } else {
-        next = current.idx + 1
-        if (next >= list.length) {
-          if (auto && repeat === 'off') {
-            if (!early) setPlaying(false) // beim frühen Crossfade-Start läuft der Titel noch zu Ende
-            return
-          }
-          next = 0
-        }
+      if (!current) return
+      const len = playlists.find((p) => p.id === current.plId)?.tracks.length ?? 0
+      const next = pickNext(current.idx, len, shuffle, repeat, auto)
+      if (next === null) {
+        if (auto && !early) setPlaying(false) // beim frühen Crossfade-Start läuft der Titel noch zu Ende
+        return
       }
-      void playTrack(current.plId, next)
+      void playTrack(current.plId, next, auto && early)
     },
     [playTrack]
   )
@@ -243,8 +464,14 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   }, [playTrack])
 
   const stop = useCallback((): void => {
+    settlePending()
     finishFade()
-    decks.current.forEach((d) => d.widget?.pause())
+    discardPreload()
+    decks.current.forEach((d) => {
+      d.widget?.pause()
+      d.gain = 1
+    })
+    live.current.current = null
     setCurrent(null)
     setNow(null)
     setPlaying(false)
@@ -262,10 +489,24 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     shuffle,
     repeat,
     now,
+    lastPlayed,
+    queue,
+    playNext: (entry: TrackRef) => {
+      discardPreload()
+      updateQueue([{ ...entry, id: ++queueId.current }, ...queueRef.current])
+    },
+    removeQueued: (id: number) => {
+      discardPreload()
+      updateQueue(queueRef.current.filter((entry) => entry.id !== id))
+    },
     playTrack,
     toggle: () => {
+      settlePending()
       finishFade()
-      decks.current[active.current].widget?.toggle()
+      const d = decks.current[active.current]
+      d.gain = 1
+      applyVolume(active.current)
+      d.widget?.toggle()
     },
     next: () => advance(false),
     prev,
@@ -278,15 +519,40 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       applyVolume(0)
       applyVolume(1)
     },
-    toggleShuffle: () => setShuffle((s) => !s),
-    cycleRepeat: () => setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off')),
+    toggleShuffle: () => {
+      discardPreload()
+      setShuffle((s) => !s)
+    },
+    cycleRepeat: () => {
+      discardPreload()
+      setRepeat((r) => (r === 'off' ? 'all' : r === 'all' ? 'one' : 'off'))
+    },
     onTrackRemoved: (plId: string, i: number) => {
       const c = live.current.current
+      discardPreload()
+      const tracks = live.current.playlists.find((p) => p.id === plId)?.tracks ?? []
+      const removed = tracks[i]
+      if (removed && !tracks.some((track, index) => index !== i && track.url === removed.url)) {
+        updateQueue(queueRef.current.filter((entry) => entry.plId !== plId || entry.url !== removed.url))
+      }
       if (!c || c.plId !== plId) return
       if (i === c.idx) stop()
-      else if (i < c.idx) setCurrent({ plId, idx: c.idx - 1 })
+      else if (i < c.idx) {
+        live.current.current = { plId, idx: c.idx - 1 }
+        setCurrent(live.current.current)
+      }
+    },
+    onTrackRestored: (plId: string, index: number) => {
+      discardPreload()
+      const c = live.current.current
+      if (c?.plId === plId && c.idx >= index) {
+        live.current.current = { plId, idx: c.idx + 1 }
+        setCurrent(live.current.current)
+      }
     },
     onPlaylistRemoved: (plId: string) => {
+      discardPreload()
+      updateQueue(queueRef.current.filter((entry) => entry.plId !== plId))
       if (live.current.current?.plId === plId) stop()
     }
   }
