@@ -1,4 +1,4 @@
-const cacheName = 'sync-mobile-v5'
+const cacheName = 'sync-mobile-v6'
 const files = ['./','./index.html','./app.css','./app.js','./icon.png','./winter.jpg','./sakura.jpg','./manifest.webmanifest']
 self.addEventListener('install', event => event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files))))
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys =>

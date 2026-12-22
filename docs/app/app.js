@@ -318,3 +318,61 @@ function render() {
 }
 render()
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => message('Offline interface unavailable.'))
+
+// Safari installs the current page. Always show the system steps under /app/.
+const standalone = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches
+const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+const german = navigator.language.startsWith('de')
+function setup() {
+  if (standalone()) return
+  show(german ? 'sync einrichten' : 'Set up sync')
+  const steps = german ? [
+    ['Teilen', 'Tippe in Safari auf das Teilen-Symbol. Es kann im Menü „…“ stehen.'],
+    ['Zum Home-Bildschirm', 'Wähle „Zu Home-Bildschirm hinzufügen“. Scrolle bei Bedarf nach unten.'],
+    ['Hinzufügen', 'Lass „Als Web-App öffnen“ aktiviert, falls angezeigt. Tippe auf „Hinzufügen“ und öffne das neue sync-Symbol.']
+  ] : [
+    ['Share', 'Tap the Share icon in Safari. It may be inside the … menu.'],
+    ['Add to Home Screen', 'Scroll down the share sheet and tap Add to Home Screen.'],
+    ['Add', 'Keep Open as Web App enabled if shown. Tap Add, then launch sync from your Home Screen.']
+  ]
+  if (!iphone) {
+    $('options').append(element('p', german ? 'Öffne diesen Link auf deinem iPhone in Safari.' : 'Open this link in Safari on your iPhone.'))
+    const url = new URL('./', location.href).href + '#setup'
+    const link = element('p',url)
+    link.style.overflowWrap = 'anywhere'
+    const copy = button(german ? 'Link kopieren' : 'Copy link', async () => {
+      try {
+        await navigator.clipboard.writeText(url)
+        copy.textContent = german ? 'Link kopiert ✓' : 'Copied ✓'
+      } catch { window.prompt('sync mobile',url) }
+    })
+    $('options').append(link,copy)
+  } else {
+    const list = element('ol','')
+    list.className = 'install-steps'
+    for (const [title, description] of steps) {
+      const row = element('li','')
+      row.append(element('strong',title),element('p',description))
+      list.append(row)
+    }
+    const icon = document.createElementNS('http://www.w3.org/2000/svg','svg')
+    icon.setAttribute('viewBox','0 0 24 24')
+    icon.setAttribute('aria-hidden','true')
+    const path = document.createElementNS(icon.namespaceURI,'path')
+    path.setAttribute('d','M8 9H5v12h14V9h-3M12 15V2m-5 5 5-5 5 5')
+    icon.append(path)
+    list.querySelector('strong').append(icon)
+    $('options').append(list)
+  }
+  $('close').textContent = german ? 'Direkt im Browser starten' : 'Continue in browser'
+  $('sheet').addEventListener('close', () => {
+    $('close').textContent = 'Done'
+    try { localStorage.setItem('sync.setup.seen','1') } catch {}
+  },{once:true})
+}
+if (location.hash === '#setup') {
+  history.replaceState(null,'',location.pathname + location.search)
+  setup()
+} else if (iphone && !standalone()) {
+  try { if (!localStorage.getItem('sync.setup.seen') && !data.tracks.length) setup() } catch {}
+}

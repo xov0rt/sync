@@ -86,3 +86,10 @@ details{border-top:var(--border)}
 summary{padding:15px 0;cursor:pointer;font-weight:600}
 details[open] summary{color:var(--accent)}
 details p{font-size:15px;margin:0 0 16px}
+
+.install-steps{padding:0;list-style:none;counter-reset:step}
+.install-steps li{position:relative;padding-left:44px;counter-increment:step}
+.install-steps li:before{content:counter(step);position:absolute;left:0;top:0;width:32px;line-height:32px;text-align:center;border-radius:50%;background:#ffffff12;color:var(--accent)}
+.install-steps strong{white-space:normal;display:flex;align-items:center;gap:8px}
+.install-steps svg{color:var(--accent)}
+.install-steps p{margin:5px 0 20px;font-size:15px}
