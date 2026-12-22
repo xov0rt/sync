@@ -1,0 +1,17 @@
+{
+  "name": "sync",
+  "short_name": "sync",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090810",
+  "theme_color": "#090810",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "any",
+      "type": "image/png"
+    }
+  ]
+}
