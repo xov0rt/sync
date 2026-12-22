@@ -37,6 +37,7 @@ export interface Settings {
   /** Zoomfaktor der Oberfläche: 0.8, 0.9, 1, 1.1 oder 1.2 */
   zoom: number
   windowGlow: boolean
+  startupStyle: 'terminal' | 'splash'
   /** Crossfade in Sekunden, 0 = aus (0 bis 5) */
   crossfade: number
   /** Transparenz des eigenen Hintergrundbilds in Prozent (0 bis 100) */
@@ -51,6 +52,8 @@ export interface Settings {
   smoothScroll: boolean
   /** Schneefall im Winter-Theme */
   snow: boolean
+  /** Kleine Schneehaufen auf der Player-Leiste im Winter-Theme */
+  snowDrifts: boolean
   /** Lower RAM Usage: schaltet alles Speicherhungrige auf einmal aus */
   lowRam: boolean
   /** Einzelne speicherintensive Funktionen (true = an, wirkt nur wenn lowRam aus ist) */

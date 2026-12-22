@@ -1,6 +1,8 @@
 import { useRef, useState, type MouseEvent } from 'react'
 import {
   ListMusic,
+  Maximize,
+  Minimize,
   Music,
   Pause,
   Play,
@@ -22,6 +24,9 @@ import type { RepeatMode } from '../types'
 
 interface Props {
   now: Now | null
+  fullscreen: boolean
+  snowDrifts: boolean
+  onToggleFullscreen: () => void
   playing: boolean
   position: number
   duration: number
@@ -61,7 +66,7 @@ export default function PlayerBar(p: Props) {
   }
 
   return (
-    <footer className="panel playerbar">
+    <footer className={p.snowDrifts ? "panel playerbar playerbar-snow" : "panel playerbar"}>
       <div className="np">
         <button
           className="np-cover-btn"
@@ -140,6 +145,11 @@ export default function PlayerBar(p: Props) {
           <VolIcon size={20} strokeWidth={1.75} />
         </button>
         <Slider className="vol-slider" label={t('volume')} value={p.volume} max={100} onChange={p.onVolume} />
+        <button className="ctl" onClick={p.onToggleFullscreen} aria-pressed={p.fullscreen}
+          title={t(p.fullscreen ? 'exitFullscreen' : 'listeningView') + ' (F11)'}
+          aria-label={t(p.fullscreen ? 'exitFullscreen' : 'listeningView')}>
+          {p.fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
+        </button>
       </div>
     </footer>
   )

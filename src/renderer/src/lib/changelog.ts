@@ -17,6 +17,50 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": "beta-11",
+    "version": "b.0-sync-11",
+    "date": "2026-12-22",
+    "title": {
+      "de": "Vollbild, Winter und neuer Start",
+      "en": "Fullscreen, Winter and a new startup",
+      "zh": "全屏播放、冬季主题和全新启动体验",
+      "ru": "Полноэкранный режим, зима и новый запуск",
+      "fr": "Plein écran, hiver et nouveau démarrage"
+    },
+    "items": {
+      "de": [
+        "**Vollbildplayer** · Großes Cover, leuchtende Schrift, animierter Hintergrund und Glas-Steuerung. F11 öffnet die Ansicht, Esc schließt sie.",
+        "**Winter-Schneedecke** · Animierter Schnee auf der Player-Leiste mit eigenem Schalter.",
+        "**Download-Schaltfläche** · Kopiert den SoundCloud-Link, öffnet KlickAud und bestätigt das Kopieren.",
+        "**Terminalstart** · Violette CMD mit Version, Datum, Uhrzeit und chinesischem Gruß. Das klassische Splash-Art bleibt in den Einstellungen verfügbar."
+      ],
+      "en": [
+        "**Fullscreen player** · Large artwork, glowing text, an animated backdrop and glass controls. Press F11 to enter and Esc to exit.",
+        "**Winter snow cover** · Animated snow rests on the player bar and has its own switch.",
+        "**Download shortcut** · Copies the SoundCloud track link, opens KlickAud and confirms the copy.",
+        "**Terminal startup** · A purple CMD window shows the version, date, time and a Chinese greeting. The classic splash art is available in Settings."
+      ],
+      "zh": [
+        "**全屏播放器** · 大封面、发光文字、动态背景和玻璃风格控件。按 F11 进入，按 Esc 退出。",
+        "**冬季积雪** · 播放栏上的动态积雪可独立开关。",
+        "**下载快捷按钮** · 复制 SoundCloud 曲目链接、打开 KlickAud 并显示复制提示。",
+        "**终端启动** · 紫色命令行窗口显示版本、日期、时间和中文问候。可在设置中切换回经典启动画面。"
+      ],
+      "ru": [
+        "**Полноэкранный плеер** · Большая обложка, светящийся текст, анимированный фон и стеклянная панель. F11 открывает режим, Esc закрывает.",
+        "**Зимний снег** · Анимированный снег на панели плеера с отдельным переключателем.",
+        "**Кнопка скачивания** · Копирует ссылку SoundCloud, открывает KlickAud и подтверждает копирование.",
+        "**Запуск в терминале** · Фиолетовое окно CMD показывает версию, дату, время и приветствие на китайском. Классическая заставка доступна в настройках."
+      ],
+      "fr": [
+        "**Lecteur plein écran** · Grande pochette, texte lumineux, fond animé et commandes en verre. F11 ouvre la vue, Échap la ferme.",
+        "**Neige d’hiver** · La neige animée repose sur la barre de lecture et dispose de son propre bouton.",
+        "**Raccourci de téléchargement** · Copie le lien SoundCloud, ouvre KlickAud et confirme la copie.",
+        "**Démarrage dans le terminal** · Une fenêtre CMD violette affiche la version, la date, l’heure et un message en chinois. L’écran de démarrage classique reste disponible dans les réglages."
+      ]
+    }
+  },
+  {
     "id": "beta-10",
     "version": "b.0-sync-10",
     "date": "2026-12-22",

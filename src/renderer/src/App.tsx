@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
 import HomeView from './components/HomeView'
+import FullscreenView from './components/FullscreenView'
 import TrackBrowser from './components/TrackBrowser'
 import type { Track, TrackRef } from './types'
 import PlaylistView from './components/PlaylistView'
@@ -21,7 +22,8 @@ import { fileToCover } from './lib/background'
 import { pickImageFile } from './lib/pickImage'
 import { Download, ListMusic, ListPlus, Image as ImageIcon, Pencil, Plus, RotateCcw, Share2, Trash2 } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
-import { isSoundCloudSet, resolveSoundCloudLink } from './lib/links'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { DOWNLOAD_PAGE, SC_LINK, isSoundCloudSet, resolveSoundCloudLink } from './lib/links'
 import { fetchSoundCloudSet, type ImportProgress } from './lib/soundcloudImport'
 import { useSmoothScroll } from './hooks/useSmoothScroll'
 import QuitConfirmModal from './components/QuitConfirmModal'
@@ -52,6 +54,8 @@ export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
   const [details, setDetails] = useState<string | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  const changingFullscreen = useRef(false)
   const [quitOpen, setQuitOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [browser, setBrowser] = useState<'search' | 'queue' | null>(null)
@@ -60,6 +64,8 @@ export default function App() {
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null)
   const progressText = importProgress && translate(lang, 'importProgress', { n: importProgress.loaded, total: importProgress.total })
   const [toast, setToast] = useState<string | null>(null)
+  const [downloadNotice, setDownloadNotice] = useState<number | null>(null)
+  const [downloadNoticeLeaving, setDownloadNoticeLeaving] = useState(false)
   const [showChangelog, setShowChangelog] = useState(false)
 
   const active = lib.playlists.find((p) => p.id === viewId) ?? lib.playlists[0]
@@ -128,6 +134,28 @@ export default function App() {
     return () => window.clearTimeout(id)
   }, [toast])
 
+  useEffect(() => {
+    if (downloadNotice === null) return
+    let timer: number | undefined
+    const pause = () => window.clearTimeout(timer)
+    const show = () => {
+      pause()
+      setDownloadNoticeLeaving(false)
+      timer = window.setTimeout(() => {
+        setDownloadNoticeLeaving(true)
+        timer = window.setTimeout(() => setDownloadNotice(null), 240)
+      }, 3960)
+    }
+    if (document.hasFocus()) show()
+    window.addEventListener('focus', show)
+    window.addEventListener('blur', pause)
+    return () => {
+      pause()
+      window.removeEventListener('focus', show)
+      window.removeEventListener('blur', pause)
+    }
+  }, [downloadNotice])
+
   // Standard-Rechtsklickmenü des Browsers aus (außer in Textfeldern), wir haben eigene Menüs
   useEffect(() => {
     const block = (e: MouseEvent): void => {
@@ -173,10 +201,29 @@ export default function App() {
     document.title = player.now?.title ? `${player.now.title} · Sync` : 'Sync'
   }, [player.now])
 
+  const changeFullscreen = async (enabled: boolean): Promise<void> => {
+    if (changingFullscreen.current) return
+    changingFullscreen.current = true
+    try {
+      await getCurrentWindow().setFullscreen(enabled)
+      setFullscreen(enabled)
+    } catch {
+      setToast(translate(lang, 'fullscreenFailed'))
+    } finally {
+      changingFullscreen.current = false
+    }
+  }
+
   // Leertaste = Play/Pause (außer beim Tippen in einem Textfeld)
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement
+      const dialogOpen = showChangelog || details !== null || menu !== null || quitOpen || importOpen || browser !== null
+      if (!e.repeat && !dialogOpen && (e.key === 'F11' || (fullscreen && e.key === 'Escape'))) {
+        e.preventDefault()
+        void changeFullscreen(!fullscreen)
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k' &&
           !showChangelog && details === null && !quitOpen && !importOpen) {
         e.preventDefault()
@@ -192,6 +239,7 @@ export default function App() {
         quitOpen ||
         importOpen ||
         e.code !== 'Space' ||
+        (fullscreen && !!el.closest('button, input, [role="slider"]')) ||
         el.tagName === 'TEXTAREA' ||
         (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'text')
       )
@@ -286,6 +334,26 @@ export default function App() {
       setToast(translate(lang, 'linkCopied'))
     } catch {
       setToast(translate(lang, 'shareFailed'))
+    }
+  }
+
+  const downloadTrack = async (url: string): Promise<void> => {
+    if (!SC_LINK.test(url) || isSoundCloudSet(url)) return
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(url)
+      copied = true
+    } catch {
+      // KlickAud remains usable if the clipboard is unavailable.
+    }
+    try {
+      await invoke('open_url', { url: DOWNLOAD_PAGE })
+      if (copied) {
+        setDownloadNoticeLeaving(false)
+        setDownloadNotice(Date.now())
+      } else setToast(translate(lang, 'shareFailed'))
+    } catch {
+      setToast(translate(lang, 'downloadPageFailed'))
     }
   }
 
@@ -416,16 +484,20 @@ export default function App() {
 
   return (
     <LangContext.Provider value={lang}>
-    <div className="app">
+    <div className={fullscreen ? "app app-fullscreen" : "app"}>
       <div className="app-bg" style={bgUrl ? { backgroundImage: `url("${bgUrl}")`, opacity: bgOpacity } : undefined} />
       {fx.snow && theme.id === 'winter' && <div className="snow" />}
-      <TitleBar
+      {!fullscreen && <TitleBar
         page={page}
         onSelectPage={setPage}
         minimizeToTray={lib.settings.minimizeToTray}
         onRequestClose={() => setQuitOpen(true)}
-      />
-      <div className="content">
+      />}
+      {fullscreen && (
+        <FullscreenView title={nowShown?.title} artist={nowShown?.artist} artwork={nowShown?.art}
+          showBackdrop={fx.coverBg} onExit={() => void changeFullscreen(false)} />
+      )}
+      <div className="content" hidden={fullscreen}>
         <Sidebar
           playlists={lib.playlists}
           activeId={page === 'library' ? active.id : ''}
@@ -471,6 +543,7 @@ export default function App() {
             likedUrls={lib.likedUrls}
             onLike={lib.toggleLike}
             onShare={shareTrack}
+            onDownload={downloadTrack}
             onChoosePlaylist={choosePlaylist}
             currentIndex={playingHere ? (cur?.idx ?? null) : null}
             playing={player.playing}
@@ -493,6 +566,9 @@ export default function App() {
       </div>
       <PlayerBar
         now={nowShown}
+        fullscreen={fullscreen}
+        snowDrifts={theme.id === 'winter' && fx.snowDrifts}
+        onToggleFullscreen={() => void changeFullscreen(!fullscreen)}
         playing={player.playing}
         position={player.position}
         duration={player.duration}
@@ -532,6 +608,12 @@ export default function App() {
         onClose={() => setBrowser(null)} />}
       {importOpen && <ImportPlaylistModal progress={progressText} onImport={importSet} onClose={() => setImportOpen(false)} />}
       {quitOpen && <QuitConfirmModal onConfirm={() => void invoke('quit_app')} onCancel={() => setQuitOpen(false)} />}
+      {downloadNotice !== null && (
+        <div key={downloadNotice} className={`toast toast-download${downloadNoticeLeaving ? ' leaving' : ''}`} role="status">
+          <span className="tb-dot" aria-hidden="true" />
+          {translate(lang, 'linkCopied')}
+        </div>
+      )}
       {(undo || toast) && (
         <div className="toast" role="status">
           <span className="toast-dot" />

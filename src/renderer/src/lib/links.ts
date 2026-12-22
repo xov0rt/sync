@@ -1,5 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 
+export const DOWNLOAD_PAGE = 'https://www.klickaud.org/en17/'
+
 export const SC_LINK = /^https:\/\/(www\.|m\.|on\.)?soundcloud\.com\/\S+$/i
 
 export async function resolveSoundCloudLink(input: string): Promise<string> {

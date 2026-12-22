@@ -4,6 +4,15 @@ import type { Language } from '../types'
 export type Lang = Language
 
 const de = {
+  startupStyle: "Startanimation",
+  startupStyleHint: "Wird beim nächsten Start von sync verwendet.",
+  startupTerminal: "Terminal-Animation",
+  startupSplash: "Splash-Art",
+  snowDrifts: "Schneehaufen",
+  snowDriftsHint: "Legt kleine Schneehaufen auf die Player-Leiste im Winter-Theme.",
+  listeningView: "Vollbildmodus",
+  exitFullscreen: "Vollbild verlassen",
+  fullscreenFailed: "Der Vollbildmodus konnte nicht gewechselt werden",
   trackSearch: "Titel suchen",
   searchPlaceholder: "Titel oder Künstler suchen",
   searchEmpty: "Keine passenden Titel",
@@ -107,6 +116,8 @@ const de = {
   ctxEditDetails: "Details bearbeiten",
   ctxDelete: "Löschen",
   ctxShare: "Teilen",
+  downloadTrack: "Songlink kopieren und KlickAud öffnen",
+  downloadPageFailed: "KlickAud konnte nicht geöffnet werden",
   ctxCreatePlaylist: "Playlist erstellen",
   ctxImportPlaylist: "SoundCloud-Playlist importieren",
   ctxChangePlaylistCover: "Cover ändern",
@@ -171,6 +182,15 @@ const de = {
 export type Key = keyof typeof de
 
 const en: Record<Key, string> = {
+  startupStyle: "Startup animation",
+  startupStyleHint: "Applies the next time sync starts.",
+  startupTerminal: "Terminal animation",
+  startupSplash: "Splash art",
+  snowDrifts: "Snow drifts",
+  snowDriftsHint: "Adds small snow drifts along the top of the player bar in the Winter theme.",
+  listeningView: "Fullscreen player",
+  exitFullscreen: "Exit fullscreen",
+  fullscreenFailed: "Could not switch fullscreen mode",
   trackSearch: "Search tracks",
   searchPlaceholder: "Search by title or artist",
   searchEmpty: "No matching tracks",
@@ -274,6 +294,8 @@ const en: Record<Key, string> = {
   ctxEditDetails: "Edit details",
   ctxDelete: "Delete",
   ctxShare: "Share",
+  downloadTrack: "Copy track link and open KlickAud",
+  downloadPageFailed: "Could not open KlickAud",
   ctxCreatePlaylist: "Create playlist",
   ctxImportPlaylist: "Import SoundCloud playlist",
   ctxChangePlaylistCover: "Change cover",
@@ -336,6 +358,15 @@ const en: Record<Key, string> = {
 }
 
 const zh: Record<Key, string> = {
+  startupStyle: "启动动画",
+  startupStyleHint: "下次启动 sync 时生效。",
+  startupTerminal: "终端动画",
+  startupSplash: "启动画面",
+  snowDrifts: "积雪",
+  snowDriftsHint: "在冬季主题的播放栏上缘添加积雪。",
+  listeningView: "全屏播放器",
+  exitFullscreen: "退出全屏",
+  fullscreenFailed: "无法切换全屏模式",
   trackSearch: "搜索曲目",
   searchPlaceholder: "按曲名或艺人搜索",
   searchEmpty: "未找到曲目",
@@ -439,6 +470,8 @@ const zh: Record<Key, string> = {
   ctxEditDetails: "编辑详情",
   ctxDelete: "删除",
   ctxShare: "分享",
+  downloadTrack: "复制曲目链接并打开 KlickAud",
+  downloadPageFailed: "无法打开 KlickAud",
   ctxCreatePlaylist: "创建播放列表",
   ctxImportPlaylist: "导入 SoundCloud 播放列表",
   ctxChangePlaylistCover: "更换封面",
@@ -501,6 +534,15 @@ const zh: Record<Key, string> = {
 }
 
 const ru: Record<Key, string> = {
+  startupStyle: "Анимация запуска",
+  startupStyleHint: "Применится при следующем запуске sync.",
+  startupTerminal: "Анимация терминала",
+  startupSplash: "Заставка",
+  snowDrifts: "Сугробы",
+  snowDriftsHint: "Добавляет небольшие сугробы по верхнему краю панели плеера в зимней теме.",
+  listeningView: "Полноэкранный плеер",
+  exitFullscreen: "Выйти из полноэкранного режима",
+  fullscreenFailed: "Не удалось переключить полноэкранный режим",
   trackSearch: "Поиск треков",
   searchPlaceholder: "Поиск по названию или исполнителю",
   searchEmpty: "Треки не найдены",
@@ -604,6 +646,8 @@ const ru: Record<Key, string> = {
   ctxEditDetails: "Изменить данные",
   ctxDelete: "Удалить",
   ctxShare: "Поделиться",
+  downloadTrack: "Скопировать ссылку и открыть KlickAud",
+  downloadPageFailed: "Не удалось открыть KlickAud",
   ctxCreatePlaylist: "Создать плейлист",
   ctxImportPlaylist: "Импортировать плейлист SoundCloud",
   ctxChangePlaylistCover: "Сменить обложку",
@@ -666,6 +710,15 @@ const ru: Record<Key, string> = {
 }
 
 const fr: Record<Key, string> = {
+  startupStyle: "Animation de démarrage",
+  startupStyleHint: "S’applique au prochain lancement de sync.",
+  startupTerminal: "Animation du terminal",
+  startupSplash: "Écran de démarrage",
+  snowDrifts: "Amas de neige",
+  snowDriftsHint: "Ajoute de petits amas de neige en haut de la barre de lecture dans le thème Hiver.",
+  listeningView: "Lecteur plein écran",
+  exitFullscreen: "Quitter le plein écran",
+  fullscreenFailed: "Impossible de changer le mode plein écran",
   trackSearch: "Rechercher un titre",
   searchPlaceholder: "Rechercher par titre ou artiste",
   searchEmpty: "Aucun titre trouvé",
@@ -769,6 +822,8 @@ const fr: Record<Key, string> = {
   ctxEditDetails: "Modifier les détails",
   ctxDelete: "Supprimer",
   ctxShare: "Partager",
+  downloadTrack: "Copier le lien du titre et ouvrir KlickAud",
+  downloadPageFailed: "Impossible d’ouvrir KlickAud",
   ctxCreatePlaylist: "Créer une playlist",
   ctxImportPlaylist: "Importer une playlist SoundCloud",
   ctxChangePlaylistCover: "Changer la pochette",

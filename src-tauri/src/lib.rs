@@ -1,5 +1,6 @@
 mod media;
 mod presence;
+mod startup;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashSet, fs, path::PathBuf, sync::Mutex, time::Duration};
 use sysinfo::{Pid, ProcessesToUpdate, System};
@@ -132,20 +133,15 @@ async fn track_info(url: String) -> Option<TrackInfo> {
 /// Wird von der Oberfläche aufgerufen, sobald alles geladen ist: Hauptfenster zeigen,
 /// Startfenster ausblenden und schließen.
 #[tauri::command]
-fn finish_loading(app: tauri::AppHandle) {
-    if let Some(main) = app.get_webview_window("main") {
-        let _ = main.show();
-        let _ = main.set_focus();
-    }
+async fn finish_loading(app: tauri::AppHandle) {
+    let delay = app.state::<startup::StartupDelay>().remaining();
+    tokio::time::sleep(delay).await;
+    show_main(&app);
     if let Some(splash) = app.get_webview_window("splash") {
         let _ = splash.eval("document.body.classList.add('hide')");
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        let _ = splash.close();
     }
-    std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(700));
-        if let Some(splash) = app.get_webview_window("splash") {
-            let _ = splash.close();
-        }
-    });
 }
 
 fn background_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -179,8 +175,10 @@ fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+const DOWNLOAD_PAGE: &str = "https://www.klickaud.org/en17/";
+
 fn is_allowed_url(url: &str) -> bool {
-    if url == "https://discord.gg/vYraAw9NqH" {
+    if matches!(url, "https://discord.gg/vYraAw9NqH" | DOWNLOAD_PAGE) {
         return true;
     }
     [
@@ -197,12 +195,17 @@ fn is_allowed_url(url: &str) -> bool {
 
 /// Öffnet einen (erlaubten) Link im Standard-Browser.
 #[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
+fn open_url(url: String, app: tauri::AppHandle) -> Result<(), String> {
     if !is_allowed_url(&url) {
         return Err("Link nicht erlaubt".into());
     }
+    #[cfg(not(target_os = "windows"))]
+    let _ = app;
     #[cfg(target_os = "windows")]
     {
+        if url == DOWNLOAD_PAGE {
+            return open_download_in_background(&app);
+        }
         use std::os::windows::process::CommandExt;
         std::process::Command::new("rundll32")
             .args(["url.dll,FileProtocolHandler", url.as_str()])
@@ -219,6 +222,43 @@ fn open_url(url: String) -> Result<(), String> {
     {
         std::process::Command::new("xdg-open").arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
     }
+}
+
+#[cfg(target_os = "windows")]
+fn open_download_in_background(app: &tauri::AppHandle) -> Result<(), String> {
+    use windows::{
+        core::{w, HSTRING, PCWSTR},
+        Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNOACTIVATE},
+    };
+
+    let temporary_topmost = app.get_webview_window("main").filter(|window| {
+        window.is_always_on_top().ok() == Some(false) && window.set_always_on_top(true).is_ok()
+    });
+    let target = HSTRING::from(DOWNLOAD_PAGE);
+    // Browser protocol handlers may activate anyway, so keep sync above them briefly.
+    let result = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &target,
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNOACTIVATE,
+        )
+    };
+    if result.0 as isize <= 32 {
+        if let Some(window) = temporary_topmost {
+            let _ = window.set_always_on_top(false);
+        }
+        return Err("Der Browser konnte nicht geöffnet werden".into());
+    }
+    if let Some(window) = temporary_topmost {
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(1800)).await;
+            let _ = window.set_always_on_top(false);
+        });
+    }
+    Ok(())
 }
 
 struct Stats(Mutex<System>);
@@ -308,9 +348,11 @@ fn build_tray_menu(app: &tauri::AppHandle, l: &TrayLabels) -> tauri::Result<Menu
 
 fn show_main(app: &tauri::AppHandle) {
     if let Some(main) = app.get_webview_window("main") {
-        let _ = main.show();
-        let _ = main.unminimize();
-        let _ = main.set_focus();
+        if main.show().is_ok() {
+            let _ = main.unminimize();
+            let _ = main.set_focus();
+            app.state::<startup::StartupDelay>().mark_opened();
+        }
     }
 }
 
@@ -334,11 +376,17 @@ fn set_tray_tooltip(app: tauri::AppHandle, text: String) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--startup-console")) {
+        let _ = startup::draw_console();
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .manage(presence::Presence::default())
         .manage(Stats(Mutex::new(System::new())))
         .setup(|app| {
+            app.manage(startup::begin(app.handle()));
             #[cfg(windows)]
             media::setup(app.handle());
             // Sicherheitsnetz: Falls die Oberfläche nie "fertig" meldet, nach 15 s trotzdem anzeigen
@@ -347,7 +395,7 @@ pub fn run() {
                 std::thread::sleep(Duration::from_secs(15));
                 if let Some(main) = handle.get_webview_window("main") {
                     if !main.is_visible().unwrap_or(true) {
-                        let _ = main.show();
+                        show_main(&handle);
                     }
                 }
                 if let Some(splash) = handle.get_webview_window("splash") {

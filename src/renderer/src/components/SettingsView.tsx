@@ -12,6 +12,7 @@ import {
   MousePointer2,
   ScrollText,
   Sparkles,
+  Terminal,
   ZoomIn
 } from 'lucide-react'
 import { useT, type Key, type Lang } from '../lib/i18n'
@@ -37,13 +38,14 @@ const LANGUAGES: { id: Lang; label: string }[] = [
   { id: 'fr', label: 'Français' }
 ]
 
-type RamField = 'ramImages' | 'ramBlur' | 'ramCoverBg' | 'ramAnimations' | 'snow'
+type RamField = 'ramImages' | 'ramBlur' | 'ramCoverBg' | 'ramAnimations' | 'snow' | 'snowDrifts'
 const RAM_ITEMS: { field: RamField; name: Key; hint: Key }[] = [
   { field: 'ramImages', name: 'ramImages', hint: 'ramImagesHint' },
   { field: 'ramBlur', name: 'ramBlur', hint: 'ramBlurHint' },
   { field: 'ramCoverBg', name: 'ramCoverBg', hint: 'ramCoverBgHint' },
   { field: 'ramAnimations', name: 'ramAnimations', hint: 'ramAnimationsHint' },
-  { field: 'snow', name: 'snow', hint: 'snowHint' }
+  { field: 'snow', name: 'snow', hint: 'snowHint' },
+  { field: 'snowDrifts', name: 'snowDrifts', hint: 'snowDriftsHint' }
 ]
 
 export default function SettingsView({
@@ -70,6 +72,20 @@ export default function SettingsView({
               {l.label}
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className="set-card">
+        <Head icon={Terminal} title={t('startupStyle')} hint={t('startupStyleHint')} />
+        <div className="seg" role="group" aria-label={t('startupStyle')}>
+          <button className={settings.startupStyle === 'terminal' ? 'on' : ''}
+            aria-pressed={settings.startupStyle === 'terminal'} onClick={() => onChange({ startupStyle: 'terminal' })}>
+            {t('startupTerminal')}
+          </button>
+          <button className={settings.startupStyle === 'splash' ? 'on' : ''}
+            aria-pressed={settings.startupStyle === 'splash'} onClick={() => onChange({ startupStyle: 'splash' })}>
+            {t('startupSplash')}
+          </button>
         </div>
       </section>
 

@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Heart, ListPlus, Share2, Link, Music, Pause, Play, Plus, X } from 'lucide-react'
+import { Download, Heart, ListPlus, Share2, Link, Music, Pause, Play, Plus, X } from 'lucide-react'
 import type { Playlist, Track } from '../types'
 import { useT } from '../lib/i18n'
 import { artistUrl, openUrl, isSoundCloudSet, platform, SC_LINK } from '../lib/links'
@@ -24,6 +24,7 @@ interface Props {
   likedUrls: string[]
   onLike: (url: string) => void
   onShare: (url: string) => void
+  onDownload: (url: string) => void
   onChoosePlaylist: (track: Track, x: number, y: number) => void
   /** Index des laufenden Titels in dieser Playlist, sonst null. */
   currentIndex: number | null
@@ -40,7 +41,7 @@ interface Props {
 }
 
 export default function PlaylistView({
-  playlist, likedUrls, onLike, onShare, onChoosePlaylist,
+  playlist, likedUrls, onLike, onShare, onDownload, onChoosePlaylist,
   currentIndex,
   playing,
   onPlayAll,
@@ -53,7 +54,7 @@ export default function PlaylistView({
 }: Props) {
   const tr = useT()
   // Die Fortschrittsanzeige aktualisiert App häufig. Nur die Aktionen müssen aktuell bleiben.
-  const handlers = { onPlayTrack, onRemoveTrack, onTrackContext, onChoosePlaylist, onLike, onShare }
+  const handlers = { onPlayTrack, onRemoveTrack, onTrackContext, onChoosePlaylist, onLike, onShare, onDownload }
   const actions = useRef(handlers)
   useLayoutEffect(() => { actions.current = handlers })
   const [url, setUrl] = useState('')
@@ -149,7 +150,7 @@ export default function PlaylistView({
   )
 }
 
-type TrackActions = Pick<Props, 'onPlayTrack' | 'onRemoveTrack' | 'onTrackContext' | 'onChoosePlaylist' | 'onLike' | 'onShare'>
+type TrackActions = Pick<Props, 'onPlayTrack' | 'onRemoveTrack' | 'onTrackContext' | 'onChoosePlaylist' | 'onLike' | 'onShare' | 'onDownload'>
 type ListProps = Pick<Props, 'playlist' | 'likedUrls' | 'currentIndex' | 'playing'> & {
   actions: { readonly current: TrackActions }
 }
@@ -159,6 +160,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
   const likes = useMemo(() => new Set(likedUrls), [likedUrls])
   const tags = useMemo(() => playlist.tracks.map((track) => ({
     name: platform(track.url),
+    canDownload: SC_LINK.test(track.url) && !isSoundCloudSet(track.url),
     kind: track.fromSet || isSoundCloudSet(track.url) ? 'PLAYLIST' : 'SONG'
   })), [playlist.tracks])
 
@@ -167,7 +169,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
       {playlist.tracks.length === 0 && <div className="empty">{tr('emptyPlaylist')}</div>}
       {playlist.tracks.map((track, i) => {
         const liked = likes.has(track.url)
-        const { name, kind } = tags[i]
+        const { name, kind, canDownload } = tags[i]
         const cur = currentIndex === i
         const cover = track.cover || track.thumb
         return (
@@ -239,6 +241,12 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
                 }}>
                 <ListPlus size={18} />
               </button>
+              {canDownload && (
+                <button className="icon-btn track-download" title={tr('downloadTrack')} aria-label={tr('downloadTrack')}
+                  onClick={() => actions.current.onDownload(track.url)}>
+                  <Download size={12} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
+                </button>
+              )}
               <button
                 className="icon-btn row-del"
                 title={tr('removeTrack')}

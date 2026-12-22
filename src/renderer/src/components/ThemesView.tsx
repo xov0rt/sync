@@ -53,9 +53,15 @@ export default function ThemesView({ settings, onChange }: Props) {
         <Head icon={Snowflake} title={t('themesSpecial')} hint={t('themesSpecialHint')} />
         <div className="special-row">
           <div className="theme-grid special-grid">{SPECIAL_THEMES.map(card)}</div>
-          <div className="special-opt">
-            <div className="theme-name">{t('snow')}</div>
-            <Switch on={settings.snow} label={t('snow')} onToggle={() => onChange({ snow: !settings.snow })} />
+          <div className="winter-options">
+            <div className="special-opt">
+              <div className="theme-name">{t('snow')}</div>
+              <Switch on={settings.snow} label={t('snow')} onToggle={() => onChange({ snow: !settings.snow })} />
+            </div>
+            <div className="special-opt">
+              <div className="theme-name">{t('snowDrifts')}</div>
+              <Switch on={settings.snowDrifts} label={t('snowDrifts')} onToggle={() => onChange({ snowDrifts: !settings.snowDrifts })} />
+            </div>
           </div>
         </div>
       </section>

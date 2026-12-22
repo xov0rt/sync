@@ -10,6 +10,7 @@ export interface Effects {
   /** Dauer-Animationen (Verläufe, Equalizer, Pulse) */
   animations: boolean
   snow: boolean
+  snowDrifts: boolean
   crossfade: boolean
 }
 
@@ -22,6 +23,7 @@ export function effectiveEffects(s: Settings): Effects {
     images: on && s.ramImages,
     animations: on && s.ramAnimations,
     snow: on && s.snow,
+    snowDrifts: on && s.snowDrifts,
     crossfade: on
   }
 }
