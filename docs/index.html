@@ -113,6 +113,7 @@
     .brand img { filter: drop-shadow(0 0 7px #ab51efaa) }
     .ios-start{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:24px auto 0;padding:16px 20px;border:1px solid #ca92ff33;border-radius:20px;background:linear-gradient(115deg,#ab65ff1c,#25193544);color:#e9ddff;text-align:center}
     .ios-start a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:14px;color:#fff;background:linear-gradient(110deg,#9146ef,#6e31cc);font-weight:600;box-shadow:0 5px 25px #872ff638;text-decoration:none}
+    .ios-start>div{display:grid;gap:8px;justify-items:center;flex:1 1 270px}
     .ios-start span{font-size:14px}
     .ios-start a:hover{filter:brightness(1.15)}
   </style>
@@ -129,8 +130,14 @@
   </header>
   <main class="wrap">
     <div class="ios-start">
+      <div>
       <a href="./app/#setup">Set up sync on iPhone →</a>
       <span>Open in Safari · Share · Add to Home Screen</span>
+      </div>
+      <div>
+        <a class="apk" href="./sync-mobile-1.0.0-beta.1.apk" download>Download for Android ↓</a>
+        <span>Android 8+ · APK · 1.3 MB · Beta 1</span>
+      </div>
     </div>
     <section class="hero" aria-label="sync showcase">
       <figure id="showcase">
@@ -152,6 +159,7 @@
   </main>
   <script>
     if (navigator.language.startsWith('de')) {
+      document.querySelector('.apk').textContent = 'Android-APK herunterladen ↓';
       document.querySelector('.ios-start a').textContent = 'Auf dem iPhone einrichten →';
       document.querySelector('.ios-start span').textContent = 'In Safari öffnen · Teilen · Zum Home-Bildschirm';
     }
