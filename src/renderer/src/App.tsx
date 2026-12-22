@@ -9,6 +9,7 @@ import PlaylistView from './components/PlaylistView'
 import PlayerBar from './components/PlayerBar'
 import SettingsView from './components/SettingsView'
 import { useLibrary } from './hooks/useLibrary'
+import { useListeningAnalytics } from './hooks/useListeningAnalytics'
 import { usePlayer } from './hooks/usePlayer'
 import { useBackground } from './hooks/useBackground'
 import { useDiscordPresence } from './hooks/useDiscordPresence'
@@ -250,6 +251,12 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  const statsTrack = player.playing && player.lastPlayed?.plId === cur?.plId
+    ? lib.playlists.find((p) => p.id === cur?.plId)?.tracks[cur?.idx ?? -1]
+    : undefined
+  const confirmedTrack = statsTrack?.url === player.lastPlayed?.url ? statsTrack : undefined
+  useListeningAnalytics(lib.ready, confirmedTrack?.url, confirmedTrack?.title, confirmedTrack?.artist, lib.recordListening)
 
   if (!lib.ready || !active) return <div className="boot" />
 
@@ -518,7 +525,7 @@ export default function App() {
           />
           <div className="main-tint" />
           {page === 'home' ? (
-            <HomeView playlists={lib.playlists} history={lib.recentTracks} onSearch={() => setBrowser('search')}
+            <HomeView playlists={lib.playlists} history={lib.recentTracks} analytics={lib.analytics} onSearch={() => setBrowser('search')}
               onPlay={(id, index) => void player.playTrack(id, index)} onContext={openPlaylistMenu} onSelect={(id) => {
               setViewId(id)
               setPage('library')

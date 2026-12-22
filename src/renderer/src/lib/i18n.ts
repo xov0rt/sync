@@ -4,6 +4,9 @@ import type { Language } from '../types'
 export type Lang = Language
 
 const de = {
+  analyticsUsage: "Nutzungszeit",
+  analyticsTopTrack: "Meistgehörter Titel",
+  analyticsMusic: "Minuten Musik gehört",
   startupStyle: "Startanimation",
   startupStyleHint: "Wird beim nächsten Start von sync verwendet.",
   startupTerminal: "Terminal-Animation",
@@ -138,7 +141,7 @@ const de = {
   importPlaceholder: "https://soundcloud.com/…/sets/…",
   importButton: "Importieren",
   importing: "Importiere …",
-  importFailed: "Import nicht möglich. Prüfe den Link und deine Internetverbindung.",
+  importFailed: "Import nicht möglich. Prüfe den Link. Verwende bei privaten Playlists den vollständigen Geheimlink aus „Teilen“.",
   importedPlaylistName: "Importierte Playlist",
   importedOne: "1 Link erfolgreich importiert",
   importedMany: "{n} Links erfolgreich importiert",
@@ -182,6 +185,9 @@ const de = {
 export type Key = keyof typeof de
 
 const en: Record<Key, string> = {
+  analyticsUsage: "Usage time",
+  analyticsTopTrack: "Most-played track",
+  analyticsMusic: "Minutes listened",
   startupStyle: "Startup animation",
   startupStyleHint: "Applies the next time sync starts.",
   startupTerminal: "Terminal animation",
@@ -316,7 +322,7 @@ const en: Record<Key, string> = {
   importPlaceholder: "https://soundcloud.com/…/sets/…",
   importButton: "Import",
   importing: "Importing …",
-  importFailed: "Import not possible. Check the link and your internet connection.",
+  importFailed: "Import not possible. Check the URL. For private playlists, use the full secret link from Share.",
   importedPlaylistName: "Imported playlist",
   importedOne: "1 link imported successfully",
   importedMany: "{n} links imported successfully",
@@ -358,6 +364,9 @@ const en: Record<Key, string> = {
 }
 
 const zh: Record<Key, string> = {
+  analyticsUsage: "使用时长",
+  analyticsTopTrack: "最常听的曲目",
+  analyticsMusic: "听歌分钟数",
   startupStyle: "启动动画",
   startupStyleHint: "下次启动 sync 时生效。",
   startupTerminal: "终端动画",
@@ -492,7 +501,7 @@ const zh: Record<Key, string> = {
   importPlaceholder: "https://soundcloud.com/…/sets/…",
   importButton: "导入",
   importing: "正在导入…",
-  importFailed: "无法导入，请检查链接和网络连接。",
+  importFailed: "无法导入。请检查链接。对于私密播放列表，请使用“分享”中的完整私密链接。",
   importedPlaylistName: "导入的播放列表",
   importedOne: "已成功导入 1 个链接",
   importedMany: "已成功导入 {n} 个链接",
@@ -534,6 +543,9 @@ const zh: Record<Key, string> = {
 }
 
 const ru: Record<Key, string> = {
+  analyticsUsage: "Время использования",
+  analyticsTopTrack: "Самый прослушиваемый трек",
+  analyticsMusic: "Минут прослушивания",
   startupStyle: "Анимация запуска",
   startupStyleHint: "Применится при следующем запуске sync.",
   startupTerminal: "Анимация терминала",
@@ -668,7 +680,7 @@ const ru: Record<Key, string> = {
   importPlaceholder: "https://soundcloud.com/…/sets/…",
   importButton: "Импортировать",
   importing: "Импорт …",
-  importFailed: "Импорт невозможен. Проверьте ссылку и подключение к интернету.",
+  importFailed: "Импорт невозможен. Проверьте ссылку. Для приватного плейлиста используйте полную секретную ссылку из меню «Поделиться».",
   importedPlaylistName: "Импортированный плейлист",
   importedOne: "Успешно импортирована 1 ссылка",
   importedMany: "Успешно импортировано ссылок: {n}",
@@ -710,6 +722,9 @@ const ru: Record<Key, string> = {
 }
 
 const fr: Record<Key, string> = {
+  analyticsUsage: "Temps d’utilisation",
+  analyticsTopTrack: "Titre le plus écouté",
+  analyticsMusic: "Minutes d’écoute",
   startupStyle: "Animation de démarrage",
   startupStyleHint: "S’applique au prochain lancement de sync.",
   startupTerminal: "Animation du terminal",
@@ -844,7 +859,7 @@ const fr: Record<Key, string> = {
   importPlaceholder: "https://soundcloud.com/…/sets/…",
   importButton: "Importer",
   importing: "Importation …",
-  importFailed: "Importation impossible. Vérifiez le lien et votre connexion Internet.",
+  importFailed: "Importation impossible. Vérifiez le lien. Pour une playlist privée, utilisez le lien secret complet du menu Partager.",
   importedPlaylistName: "Playlist importée",
   importedOne: "1 lien importé avec succès",
   importedMany: "{n} liens importés avec succès",

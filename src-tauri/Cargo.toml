@@ -1,6 +1,6 @@
 [package]
 name = "sync"
-version = "1.0.1"
+version = "1.0.2"
 description = "Sync – Desktop-Player für SoundCloud"
 edition = "2021"
 

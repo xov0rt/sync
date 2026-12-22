@@ -29,9 +29,7 @@ fn activity(track: Track) -> Value {
     let title = label(&track.title);
     let artist = label(&track.artist);
     let mut value = json!({
-        "type":2, "status_display_type":1, "details":title, "state":artist,
-        "buttons":[{"label":"Download sync","url":"https://github.com/xov0rt/sync/releases"},
-                   {"label":"Join Discord","url":INVITE}]
+        "type":2, "status_display_type":1, "details":title, "state":artist
     });
     // Only public SoundCloud artwork. Never forward a local file, data URL or a signed query.
     if let Ok(url) = reqwest::Url::parse(&track.art) {
@@ -44,7 +42,7 @@ fn activity(track: Track) -> Value {
             && track.art.len() <= 256
         {
             value["assets"] =
-                json!({ "large_image": url.as_str(), "large_text": title, "large_url": INVITE });
+                json!({ "large_image": url.as_str(), "large_url": INVITE });
         }
     }
     if track.duration > track.position && track.duration < 604800000 {

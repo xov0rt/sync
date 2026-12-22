@@ -4,12 +4,36 @@ export const DOWNLOAD_PAGE = 'https://www.klickaud.org/en17/'
 
 export const SC_LINK = /^https:\/\/(www\.|m\.|on\.)?soundcloud\.com\/\S+$/i
 
+function normalizePrivateLink(input: string): string {
+  const url = new URL(input)
+  const secret = url.searchParams.get("secret_token")
+  if (SC_LINK.test(url.href) && url.hostname !== "on.soundcloud.com" && secret && /^s-[A-Za-z0-9]+$/.test(secret)) {
+    const segments = url.pathname.split("/").filter(Boolean)
+    if (!segments.at(-1)?.startsWith("s-")) url.pathname = "/" + [...segments, secret].join("/")
+    url.searchParams.delete("secret_token")
+  }
+  return url.href
+}
+
 export async function resolveSoundCloudLink(input: string): Promise<string> {
   const url = new URL(input)
-  if (url.hostname !== 'on.soundcloud.com') return url.href
+  if (url.hostname !== 'on.soundcloud.com') return normalizePrivateLink(url.href)
   const resolved = await invoke<string | null>('resolve_soundcloud_link', { url: url.href })
   if (!resolved) throw new Error('Invalid SoundCloud share link')
-  return resolved
+  return normalizePrivateLink(resolved)
+}
+
+/** The embedded player expects the secret as a query parameter. Keep stored share URLs intact. */
+export function soundCloudWidgetTarget(link: string): string {
+  if (!SC_LINK.test(link)) return link
+  const url = new URL(link)
+  const parts = url.pathname.split('/').filter(Boolean)
+  const secret = parts.at(-1)
+  if (!secret || !/^s-[A-Za-z0-9]+$/.test(secret)) return link
+  url.pathname = '/' + parts.slice(0, -1).join('/')
+  url.searchParams.set('secret_token', secret)
+  url.hash = ''
+  return url.href
 }
 
 export function isSoundCloudSet(url: string): boolean {

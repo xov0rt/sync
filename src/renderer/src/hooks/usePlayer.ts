@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { loadWidgetApi, type SCStatic, type SCWidget } from '../lib/soundcloud'
 import { hiRes } from '../lib/util'
+import { soundCloudWidgetTarget } from '../lib/links'
 import type { Playlist, RepeatMode, TrackRef } from '../types'
 
 export interface Now {
@@ -58,7 +59,7 @@ function pickNext(cur: number, len: number, shuffle: boolean, repeat: RepeatMode
 }
 
 const embedUrl = (url: string, autoPlay: boolean): string =>
-  `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=${autoPlay}&single_active=false&hide_related=true&visual=false`
+  `https://w.soundcloud.com/player/?url=${encodeURIComponent(soundCloudWidgetTarget(url))}&auto_play=${autoPlay}&single_active=false&hide_related=true&visual=false`
 
 /**
  * Steuert zwei (unsichtbare) SoundCloud-Widgets ("Decks"). Normalerweise spielt nur eines.
@@ -234,7 +235,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
           deck.widget = SC.Widget(frame)
           bind(deckIdx, deck.widget, SC)
         } else {
-          deck.widget.load(track.url, {
+          deck.widget.load(soundCloudWidgetTarget(track.url), {
             auto_play: false,
             single_active: false,
             hide_related: true,
@@ -414,7 +415,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
         deck.widget = SC.Widget(frame)
         bind(next, deck.widget, SC)
       } else {
-        deck.widget.load(track.url, {
+        deck.widget.load(soundCloudWidgetTarget(track.url), {
           auto_play: !fading,
           single_active: false,
           hide_related: true,

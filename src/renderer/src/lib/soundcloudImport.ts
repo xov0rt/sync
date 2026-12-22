@@ -1,7 +1,19 @@
 import { loadWidgetApi } from './soundcloud'
 import type { SCSound } from './soundcloud'
 import { hiRes } from './util'
+import { SC_LINK, soundCloudWidgetTarget } from './links'
 import type { Track } from '../types'
+
+function playableTrackUrl(sound: SCSound): string | undefined {
+  const permalink = sound.permalink_url
+  if (!permalink || !SC_LINK.test(permalink)) return undefined
+  if (!sound.secret_token || !/^s-[A-Za-z0-9]+$/.test(sound.secret_token)) return permalink
+  const url = new URL(permalink)
+  if (!url.searchParams.has('secret_token') && !/[/]s-[A-Za-z0-9]+[/]?$/.test(url.pathname)) {
+    url.pathname = url.pathname.endsWith('/') ? url.pathname + sound.secret_token : url.pathname + '/' + sound.secret_token
+  }
+  return url.href
+}
 
 export interface ImportProgress {
   loaded: number
@@ -10,12 +22,13 @@ export interface ImportProgress {
 
 /** SoundCloud liefert anfangs teils nur die ersten fünf Titel mit Metadaten. */
 export async function fetchSoundCloudSet(url: string, onProgress: (progress: ImportProgress) => void, timeoutMs = 25000): Promise<{ tracks: Track[]; total: number }> {
+  const widgetTarget = soundCloudWidgetTarget(url)
   const SC = await loadWidgetApi()
   return new Promise<{ tracks: Track[]; total: number }>((resolve, reject) => {
     const frame = document.createElement('iframe')
     frame.style.cssText =
       'position:fixed;left:0;top:0;width:300px;height:166px;opacity:0;pointer-events:none;z-index:-1;border:0'
-    frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(url)}&auto_play=false&single_active=false&hide_related=true&visual=false`
+    frame.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(widgetTarget)}&auto_play=false&single_active=false&hide_related=true&visual=false`
     document.body.appendChild(frame)
 
     const widget = SC.Widget(frame)
@@ -47,13 +60,18 @@ export async function fetchSoundCloudSet(url: string, onProgress: (progress: Imp
     // Bereits geladene Titel behalten, auch wenn das Widget ältere Metadaten wieder verwirft.
     const collect = (sounds: SCSound[]): void => {
       if (finished) return
-      if (!sounds?.length) return
+      if (!sounds?.length) {
+        window.clearTimeout(retry)
+        retry = window.setTimeout(() => widget.getSounds(collect), 400)
+        return
+      }
       tracks.length = Math.max(tracks.length, sounds.length)
       sounds.forEach((s, index) => {
-        if (!s?.permalink_url || tracks[index]) return
+        const trackUrl = s && playableTrackUrl(s)
+        if (!trackUrl || tracks[index]) return
         loaded++
         tracks[index] = {
-          url: s.permalink_url,
+          url: trackUrl,
           title: s.title,
           artist: s.user?.username ?? '',
           thumb: hiRes(s.artwork_url ?? s.user?.avatar_url ?? '')
@@ -87,7 +105,7 @@ export async function fetchSoundCloudSet(url: string, onProgress: (progress: Imp
       requested = index
       probed = true
       resetTimeout()
-      widget.load(url, {
+      widget.load(widgetTarget, {
         start_track: index,
         auto_play: false,
         single_active: false,

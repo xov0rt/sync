@@ -65,7 +65,20 @@ export interface Settings {
   seenChangelog?: string
 }
 
+export interface ListeningTrack {
+  url: string
+  title: string
+  artist: string
+}
+
+export interface ListeningAnalytics {
+  usageMs: number
+  musicMs: number
+  tracks: Record<string, { title: string; artist: string; ms: number }>
+}
+
 export interface Library {
+  analytics?: ListeningAnalytics
   likedUrls?: string[]
   recentTracks?: TrackRef[]
   playlists: Playlist[]

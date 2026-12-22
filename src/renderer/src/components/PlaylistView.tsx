@@ -173,7 +173,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
         const cur = currentIndex === i
         const cover = track.cover || track.thumb
         return (
-          <div key={`${track.url}-${i}`} className={`row${cur ? ' cur' : ''}`} onClick={() => actions.current.onPlayTrack(i)}>
+          <div key={`${track.url}-${i}`} className={`row glass-track${cur ? ' cur' : ''}`} onClick={() => actions.current.onPlayTrack(i)}>
             <div className="num">
               {cur && playing ? (
                 <span className="eq">

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Library, Playlist, Settings, Track, TrackRef } from '../types'
+import type { Library, ListeningAnalytics, ListeningTrack, Playlist, Settings, Track, TrackRef } from '../types'
 import { uid } from '../lib/util'
 import { DEFAULT_SETTINGS } from '../lib/themes'
+
+const EMPTY_ANALYTICS: ListeningAnalytics = { usageMs: 0, musicMs: 0, tracks: {} }
 
 const defaultLibrary = (): Library => ({
   likedUrls: [],
@@ -15,6 +17,7 @@ function normalize(data: Library | null): Library {
   return {
     recentTracks: (Array.isArray(data.recentTracks) ? data.recentTracks : [])
       .filter((entry) => typeof entry?.url === 'string' && typeof entry.plId === 'string').slice(0, 20),
+    analytics: data.analytics ?? EMPTY_ANALYTICS,
     likedUrls: Array.isArray(data.likedUrls) ? data.likedUrls : [],
     volume: typeof data.volume === 'number' ? data.volume : 80,
     settings: { ...DEFAULT_SETTINGS, ...(data.settings ?? {}) },
@@ -55,6 +58,18 @@ export function useLibrary() {
   return {
     likedUrls: lib?.likedUrls ?? [],
     recentTracks: lib?.recentTracks ?? [],
+    analytics: lib?.analytics ?? EMPTY_ANALYTICS,
+    recordListening: (elapsed: number, track: ListeningTrack | null) => update((l) => {
+      const totals = l.analytics ?? EMPTY_ANALYTICS
+      const tracks = track
+        ? { ...totals.tracks, [track.url]: { title: track.title, artist: track.artist, ms: (totals.tracks[track.url]?.ms ?? 0) + elapsed } }
+        : totals.tracks
+      return { ...l, analytics: {
+        usageMs: totals.usageMs + elapsed,
+        musicMs: totals.musicMs + (track ? elapsed : 0),
+        tracks
+      } }
+    }),
     recordTrack: (entry: TrackRef) => update((l) => {
       const history = l.recentTracks ?? []
       if (history[0]?.url === entry.url && history[0].plId === entry.plId) return l

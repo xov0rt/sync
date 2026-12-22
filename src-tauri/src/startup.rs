@@ -65,7 +65,7 @@ pub fn begin(app: &AppHandle) -> StartupDelay {
     if !use_splash_art {
         if let Ok(opened_marker) = terminal(app) {
             return StartupDelay {
-                show_at: Instant::now() + Duration::from_secs(15),
+                show_at: Instant::now() + Duration::from_secs(8),
                 opened_marker: Some(opened_marker),
             };
         }
@@ -246,7 +246,7 @@ pub fn draw_console() -> Result<(), Box<dyn std::error::Error>> {
     let started = Instant::now();
     let mut greeted = false;
     while !Path::new("ui-open.flag").exists() && started.elapsed() < Duration::from_secs(17) {
-        if !greeted && started.elapsed() >= Duration::from_secs(10) {
+        if !greeted && started.elapsed() >= Duration::from_secs(5) {
             let greeting = "你好，成功了！ :3\r\n".encode_utf16().collect::<Vec<_>>();
             unsafe { WriteConsoleW(handle, &greeting, None, None)? };
             greeted = true;

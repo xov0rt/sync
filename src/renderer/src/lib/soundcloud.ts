@@ -4,6 +4,7 @@ export interface SCSound {
   duration: number
   artwork_url: string | null
   permalink_url?: string
+  secret_token?: string
   user?: { username: string; avatar_url?: string }
 }
 

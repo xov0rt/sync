@@ -17,6 +17,35 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": "beta-12",
+    "version": "b.0-sync-12",
+    "date": "2026-12-22",
+    "title": {
+      "de": "Neues Logo, Analytics und private Playlists",
+      "en": "New logo, analytics and private playlists"
+    },
+    "items": {
+      "de": [
+        "**Neues Logo** · Violette Balken und dezenter Glow auf transparentem Hintergrund.",
+        "**Analytics** · Nutzungszeit, gehörte Musikminuten und meistgehörter Titel auf der Startseite. Die Daten bleiben lokal.",
+        "**Privater Playlist-Import** · Geheimlinks werden im passenden Format an den SoundCloud-Player übergeben.",
+        "**Aufgeräumte Startseite** · Kompakte Playlist-Kacheln, Recently Played mit Cover, eine dezente Changelog-Box und ein Link zum SoundCloud-Profil.",
+        "**Vollbild** · Schärfere Cover, sanfter Hintergrund und ein Cover-Glow, der nach Möglichkeit die Farbe des Covers aufgreift.",
+        "**Schnellerer Start** · Acht Sekunden Terminalstart mit chinesischem Gruß nach fünf Sekunden.",
+        "**Discord Rich Presence** · Titel und Künstler bleiben sichtbar. Nur das Cover ist verlinkt."
+      ],
+      "en": [
+        "**New logo** · Purple bars and a soft glow on a transparent background.",
+        "**Analytics** · See app usage time, listening minutes, and your most-played track on Home. Stats stay local.",
+        "**Private playlist imports** · Use the full SoundCloud share link. sync passes the secret token in the format expected by the player.",
+        "**Cleaner Home** · Compact playlists, artwork in Recently Played, a quieter changelog card, and a link to the creator’s SoundCloud profile.",
+        "**Fullscreen** · Sharper artwork, a softer backdrop, and a cover glow that can pick up the artwork’s color.",
+        "**Faster startup** · The terminal opens for eight seconds and greets you after five.",
+        "**Discord Rich Presence** · Track and artist remain visible. Only the artwork opens a link."
+      ]
+    }
+  },
+  {
     "id": "beta-11",
     "version": "b.0-sync-11",
     "date": "2026-12-22",
