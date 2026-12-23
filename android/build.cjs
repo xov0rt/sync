@@ -42,10 +42,7 @@ const script = baseScript.trimEnd().slice(0,-'render()'.length)
   + fs.readFileSync(path.join(__dirname,'home.js'),'utf8')
   + "\n$('androidBack').onclick = () => select('all')\n$('androidHelp').onclick = () => $('install').click()\nrender()\n"
 const account = fs.readFileSync(path.join(src,'account.js'),'utf8').replace("  function draw(info = '') {", `  function draw(info = '') {
-    const meta = session?.user?.user_metadata
-    const name = meta?.global_name || meta?.full_name || meta?.preferred_username || meta?.username || session?.user?.email
-    const avatar = typeof meta?.avatar_url === 'string' && meta.avatar_url.startsWith('https://cdn.discordapp.com/avatars/') ? meta.avatar_url : ''
-    window.dispatchEvent(new CustomEvent('sync-android-profile', {detail: {name, avatar}}))
+    window.dispatchEvent(new CustomEvent('sync-android-profile', {detail: currentProfile()}))
 `)
 fs.writeFileSync('assets/account.js', account)
 fs.writeFileSync('assets/index.html',page)
