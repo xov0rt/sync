@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   zoom: 1,
   windowGlow: true,
-  startupStyle: 'terminal',
+  startupStyle: 'splash',
   crossfade: 0,
   bgTransparency: 40,
   windowTransparency: 0,

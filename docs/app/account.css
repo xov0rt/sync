@@ -23,3 +23,7 @@
 .sync-account .account-profile-details{display:grid;justify-items:start;gap:6px;min-width:0}
 .sync-account .account-profile-details strong{color:inherit;font-size:17px}
 .account-badge{--badge:#85ddff;display:inline-block;padding:3px 8px;border:1px solid color-mix(in srgb,var(--badge) 55%,transparent);border-radius:8px;color:var(--badge);background:color-mix(in srgb,var(--badge) 13%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--badge) 33%,transparent);text-shadow:0 0 7px var(--badge);font-size:10px;font-weight:800;letter-spacing:.08em}
+
+.account-badges{display:flex;flex-wrap:wrap;gap:7px}
+.account-badge[data-badge="OWNER"]{--badge:#ff667e}
+.account-badge[data-badge="sync"]{--badge:#c199ff}

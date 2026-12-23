@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Download, Heart, ListPlus, Share2, Link, Music, Pause, Play, Plus, X } from 'lucide-react'
+import { Download, Heart, ListPlus, Link, Music, Pause, Play, Plus, X } from 'lucide-react'
 import type { Playlist, Track } from '../types'
 import { useT } from '../lib/i18n'
 import { artistUrl, openUrl, isSoundCloudSet, platform, SC_LINK } from '../lib/links'
@@ -23,12 +23,12 @@ interface Props {
   playlist: Playlist
   likedUrls: string[]
   onLike: (url: string) => void
-  onShare: (url: string) => void
   onDownload: (url: string) => void
   onChoosePlaylist: (track: Track, x: number, y: number) => void
   /** Index des laufenden Titels in dieser Playlist, sonst null. */
   currentIndex: number | null
   playing: boolean
+  onOrganize?: () => void
   onPlayAll: () => void
   onPlayTrack: (index: number) => void
   importProgress: string | null
@@ -41,9 +41,10 @@ interface Props {
 }
 
 export default function PlaylistView({
-  playlist, likedUrls, onLike, onShare, onDownload, onChoosePlaylist,
+  playlist, likedUrls, onLike, onDownload, onChoosePlaylist,
   currentIndex,
   playing,
+  onOrganize,
   onPlayAll,
   onPlayTrack,
   onAddTrack,
@@ -54,7 +55,7 @@ export default function PlaylistView({
 }: Props) {
   const tr = useT()
   // Die Fortschrittsanzeige aktualisiert App häufig. Nur die Aktionen müssen aktuell bleiben.
-  const handlers = { onPlayTrack, onRemoveTrack, onTrackContext, onChoosePlaylist, onLike, onShare, onDownload }
+  const handlers = { onPlayTrack, onRemoveTrack, onTrackContext, onChoosePlaylist, onLike, onDownload }
   const actions = useRef(handlers)
   useLayoutEffect(() => { actions.current = handlers })
   const [url, setUrl] = useState('')
@@ -147,13 +148,16 @@ export default function PlaylistView({
         {(importProgress || status) && <span className="status" role="status">{importProgress || status}</span>}
       </div>
 
+      {onOrganize && playlist.tracks.length > 0 && <button className="organize-open" type="button" onClick={onOrganize}>
+        <ListPlus size={16}/> {tr('organizePlaylist')}
+      </button>}
       <TrackList playlist={playlist} likedUrls={likedUrls} currentIndex={currentIndex}
         playing={playing} actions={actions} />
     </div>
   )
 }
 
-type TrackActions = Pick<Props, 'onPlayTrack' | 'onRemoveTrack' | 'onTrackContext' | 'onChoosePlaylist' | 'onLike' | 'onShare' | 'onDownload'>
+type TrackActions = Pick<Props, 'onPlayTrack' | 'onRemoveTrack' | 'onTrackContext' | 'onChoosePlaylist' | 'onLike' | 'onDownload'>
 type ListProps = Pick<Props, 'playlist' | 'likedUrls' | 'currentIndex' | 'playing'> & {
   actions: { readonly current: TrackActions }
 }
@@ -176,7 +180,11 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
         const cur = currentIndex === i
         const cover = track.cover || track.thumb
         return (
-          <div key={`${track.url}-${i}`} className={`row glass-track${cur ? ' cur' : ''}`} onClick={() => actions.current.onPlayTrack(i)}>
+          <div key={`${track.url}-${i}`} className={`row glass-track${cur ? ' cur' : ''}`} onClick={() => actions.current.onPlayTrack(i)} onContextMenu={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            actions.current.onTrackContext(i, e.clientX, e.clientY)
+          }}>
             <div className="num">
               {cur && playing ? (
                 <span className="eq">
@@ -191,11 +199,6 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
             <div
               className="cover-wrap"
               title={playlist.id === 'favorites' ? undefined : tr('ctxChangeCover')}
-              onContextMenu={(e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                actions.current.onTrackContext(i, e.clientX, e.clientY)
-              }}
             >
               {cover ? (
                 <img className="cover" src={cover} alt="" loading="lazy" />
@@ -236,9 +239,6 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
               <button className="icon-btn" aria-pressed={liked} title={tr(liked ? 'unlikeTrack' : 'likeTrack')}
                 aria-label={tr('likeTrack')} onClick={() => actions.current.onLike(track.url)}>
                 <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
-              </button>
-              <button className="icon-btn" title={tr('ctxShare')} aria-label={tr('ctxShare')} onClick={() => actions.current.onShare(track.url)}>
-                <Share2 size={16} />
               </button>
               <button className="icon-btn" title={tr('addToList')} aria-label={tr('addToList')}
                 onClick={(e) => {

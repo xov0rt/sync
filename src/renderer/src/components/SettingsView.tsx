@@ -92,6 +92,10 @@ export default function SettingsView({
             aria-pressed={settings.startupStyle === 'splash'} onClick={() => onChange({ startupStyle: 'splash' })}>
             {t('startupSplash')}
           </button>
+          <button type="button" className={settings.startupStyle === 'none' ? 'on' : ''}
+            aria-pressed={settings.startupStyle === 'none'} onClick={() => onChange({ startupStyle: 'none' })}>
+            {t('startupNone')}
+          </button>
         </div>
       </section>
 

@@ -11,12 +11,13 @@ interface Props {
   history: TrackRef[]
   analytics: ListeningAnalytics
   onSearch: () => void
+  onHistory: () => void
   onPlay: (plId: string, index: number) => void
   onSelect: (id: string) => void
   onContext: (id: string, x: number, y: number) => void
 }
 
-export default function HomeView({ playlists, history, analytics, onSearch, onPlay, onSelect, onContext }: Props) {
+export default function HomeView({ playlists, history, analytics, onSearch, onHistory, onPlay, onSelect, onContext }: Props) {
   const t = useT()
   const lang = useLang()
   const topTrack = useMemo(() => {
@@ -70,27 +71,25 @@ export default function HomeView({ playlists, history, analytics, onSearch, onPl
           )
         })}
       </div>
-      {listened.length > 0 && (
-        <section className="home-history">
-          <h2>{t('recentlyPlayed')}</h2>
-          <ul className="home-history-list">
-            {listened.map(({ playlist, index, track }) => (
-              <li key={track.url}>
-                <button className="home-history-track glass-track" onClick={() => onPlay(playlist.id, index)}>
-                  <span className="home-history-art" aria-hidden="true">
-                    {track.cover || track.thumb ? <img src={track.cover || track.thumb} alt="" loading="lazy" /> : <Music size={16} />}
-                  </span>
-                  <span className="home-history-meta">
-                    <strong title={track.title}>{track.title}</strong>
-                    {track.artist && <small>{track.artist}</small>}
-                  </span>
-                  <Play className="home-history-play" size={14} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section className="home-history">
+        <div className="history-heading"><h2>{t('recentlyPlayed')}</h2><button className="browser-clear" type="button" onClick={onHistory}>{t('historyTitle')}</button></div>
+        <ul className="home-history-list">
+          {listened.map(({ playlist, index, track }) => (
+            <li key={track.url}>
+              <button className="home-history-track glass-track" onClick={() => onPlay(playlist.id, index)}>
+                <span className="home-history-art" aria-hidden="true">
+                  {track.cover || track.thumb ? <img src={track.cover || track.thumb} alt="" loading="lazy" /> : <Music size={16} />}
+                </span>
+                <span className="home-history-meta">
+                  <strong title={track.title}>{track.title}</strong>
+                  {track.artist && <small>{track.artist}</small>}
+                </span>
+                <Play className="home-history-play" size={14} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="home-analytics" aria-labelledby="home-analytics-title">
         <h2 id="home-analytics-title">Analytics</h2>
         <dl className="home-analytics-grid">

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface MenuItem {
@@ -6,6 +6,7 @@ export interface MenuItem {
   label: string
   icon: LucideIcon
   onClick: () => void
+  dividerBefore?: boolean
   danger?: boolean
   disabled?: boolean
 }
@@ -33,7 +34,7 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
       x: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)),
       y: Math.max(8, Math.min(y, window.innerHeight - r.height - 8))
     })
-  }, [x, y])
+  }, [x, y, items])
 
   useEffect(() => {
     const down = (e: MouseEvent): void => {
@@ -58,8 +59,9 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
   return (
     <div ref={ref} className="ctx" role="menu" style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}>
       {items.map((item) => (
+        <Fragment key={item.id}>
+        {item.dividerBefore && <hr className="ctx-divider" role="separator" />}
         <button
-          key={item.id}
           role="menuitem"
           className={`ctx-item${item.danger ? ' danger' : ''}`}
           disabled={item.disabled}
@@ -71,6 +73,7 @@ export default function ContextMenu({ x, y, items, onClose }: Props) {
           <item.icon size={16} strokeWidth={1.75} />
           <span>{item.label}</span>
         </button>
+        </Fragment>
       ))}
     </div>
   )

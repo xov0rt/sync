@@ -37,7 +37,7 @@ export interface Settings {
   /** Zoomfaktor der Oberfläche: 0.8, 0.9, 1, 1.1 oder 1.2 */
   zoom: number
   windowGlow: boolean
-  startupStyle: 'terminal' | 'splash'
+  startupStyle: 'terminal' | 'splash' | 'none'
   /** Crossfade in Sekunden, 0 = aus (0 bis 5) */
   crossfade: number
   /** Transparenz des eigenen Hintergrundbilds in Prozent (0 bis 100) */
@@ -82,6 +82,7 @@ export interface Library {
   analytics?: ListeningAnalytics
   likedUrls?: string[]
   recentTracks?: TrackRef[]
+  listeningHistory?: (TrackRef & { playedAt: number })[]
   playlists: Playlist[]
   volume: number
   settings?: Settings

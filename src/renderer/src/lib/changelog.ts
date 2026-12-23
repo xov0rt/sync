@@ -17,6 +17,33 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": "beta-15",
+    "version": "b.0-sync-15",
+    "date": "2026-12-24",
+    "title": {
+      "de": "Mini-Player, Hörverlauf und mehr",
+      "en": "Mini-player, listening history and more"
+    },
+    "items": {
+      "de": [
+        "**Mini-Player** mit kompaktem Fenster und optionalem Anheften.",
+        "**Weiterhören nach Neustart** stellt Titel, Position und Warteschlange wieder her.",
+        "**Playlists und Warteschlange** per Drag & Drop sortieren, mehrere Titel entfernen und Duplikate beim Import überspringen.",
+        "**Hörverlauf und Künstler-Radio** mit Zeitfiltern und Titeln aus deiner Bibliothek.",
+        "**Track-Menü** mit Teilen, Links zum Song und Künstler sowie Playlist- und Queue-Aktionen.",
+        "**Anmeldung bleibt erhalten.** Aktive Special-Themes zeigen nur ihre eigenen Optionen. Splash-Art ist Standard, Start ohne Animation ist wählbar."
+      ],
+      "en": [
+        "**Compact mini-player** with optional always-on-top.",
+        "**Resume after restart** restores the track, position and queue.",
+        "**Organize playlists and queues** with drag-and-drop, bulk track removal and duplicate prevention on import.",
+        "**Listening history and artist radio** with time filters and tracks from your library.",
+        "**Track menu** with sharing, browser links, playlist and queue actions.",
+        "**Stay signed in.** Special themes show controls for the active theme. Splash art remains the default, with a no-animation option."
+      ]
+    }
+  },
+  {
     id: 'beta-14',
     version: 'b.0-sync-14',
     date: '2026-12-23',

@@ -230,6 +230,37 @@ async fn discord_login(challenge: String, app: tauri::AppHandle) -> Result<Strin
     }).await.map_err(|_| "Discord login expired".to_string())?
 }
 
+#[tauri::command]
+fn mini_player_window(
+    window: tauri::Window,
+    restore: Option<(u32, u32, bool, bool)>,
+) -> Result<Option<(u32, u32, bool, bool)>, String> {
+    use tauri::{LogicalSize, PhysicalSize};
+    if let Some((width, height, maximized, top)) = restore {
+        window.set_size(PhysicalSize::new(width, height)).map_err(|e| e.to_string())?;
+        window.set_min_size(Some(LogicalSize::new(980., 620.))).map_err(|e| e.to_string())?;
+        window.set_always_on_top(top).map_err(|e| e.to_string())?;
+        if maximized { window.maximize().map_err(|e| e.to_string())?; }
+        return Ok(None);
+    }
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let maximized = window.is_maximized().map_err(|e| e.to_string())?;
+    let top = window.is_always_on_top().map_err(|e| e.to_string())?;
+    if maximized { window.unmaximize().map_err(|e| e.to_string())?; }
+    window.set_min_size(Some(LogicalSize::new(240., 108.))).map_err(|e| e.to_string())?;
+    if let Err(error) = window.set_size(LogicalSize::new(276., 114.)) {
+        let _ = window.set_min_size(Some(LogicalSize::new(980., 620.)));
+        if maximized { let _ = window.maximize(); }
+        return Err(error.to_string());
+    }
+    Ok(Some((size.width, size.height, maximized, top)))
+}
+
+#[tauri::command]
+fn pin_mini_player(window: tauri::Window, enabled: bool) -> Result<(), String> {
+    window.set_always_on_top(enabled).map_err(|e| e.to_string())
+}
+
 /// Öffnet einen (erlaubten) Link im Standard-Browser.
 #[tauri::command]
 fn open_url(url: String, app: tauri::AppHandle) -> Result<(), String> {
@@ -493,6 +524,8 @@ pub fn run() {
             quit_app,
             open_url,
             discord_login,
+            mini_player_window,
+            pin_mini_player,
             resource_usage,
             get_username,
             set_tray_labels,

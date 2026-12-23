@@ -13,6 +13,13 @@
 <link rel="icon" href="./icon.png">
 <link rel="stylesheet" href="./app.css">
 <link rel="stylesheet" href="./account.css">
+<script>
+  // Return desktop site logins before loading the mobile UI.
+  if (location.origin === 'https://xov0rt.github.io' && sessionStorage.getItem('sync.oauth.return') === 'website') {
+    const query = new URLSearchParams(location.search);
+    if (query.has('code') || query.has('error')) location.replace('../' + location.search);
+  }
+</script>
 <script defer src="./app.js"></script>
 </head>
 <body>

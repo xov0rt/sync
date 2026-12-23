@@ -134,6 +134,8 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   const live = useRef({ playlists, current, shuffle, repeat, volume, crossfade, playing })
   live.current = { playlists, current, shuffle, repeat, volume, crossfade, playing }
 
+  const resumeSeek = useRef<{ deck: number; position: number } | null>(null)
+  const lastRecordedLoad = useRef(-1)
   const advanceRef = useRef<(auto: boolean, early?: boolean) => void>(() => {})
 
   const applyVolume = (i: number): void => {
@@ -340,7 +342,10 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
         if (heardList.current !== current.plId) heard.current.clear()
         heardList.current = current.plId
         heard.current.add(track.url)
-        setLastPlayed({ plId: current.plId, url: track.url })
+        if (lastRecordedLoad.current !== loadStartedAt.current) {
+          lastRecordedLoad.current = loadStartedAt.current
+          setLastPlayed({ plId: current.plId, url: track.url })
+        }
       }
       applyVolume(i) // Widgets setzen die Lautstärke gern zurück
       const p = pendingFade.current
@@ -370,6 +375,13 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     })
     w.bind(E.PLAY_PROGRESS, (e) => {
       if (i !== active.current) return
+      const resume = resumeSeek.current
+      if (resume?.deck === i) {
+        resumeSeek.current = null
+        w.seekTo(resume.position)
+        setPosition(resume.position)
+        return
+      }
       setPosition(e.currentPosition)
       const total = durRef.current || (e.relativePosition > 0 ? e.currentPosition / e.relativePosition : 0)
       setDuration((d) => d || total)
@@ -413,12 +425,13 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     })
   }
 
-  const playTrack = useCallback(async (plId: string, idx: number, automaticFade = false): Promise<void> => {
+  const playTrack = useCallback(async (plId: string, idx: number, automaticFade = false, resumeAt = 0): Promise<void> => {
     const track = live.current.playlists.find((p) => p.id === plId)?.tracks[idx]
     if (!track) return
+    resumeSeek.current = null
     live.current.current = { plId, idx }
     setCurrent({ plId, idx })
-    setPosition(0)
+    setPosition(resumeAt)
     setDuration(0)
     setNow({ title: track.title, artist: track.artist, art: track.thumb, url: track.url })
     triggered.current = false
@@ -436,6 +449,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       const frame = (next === 0 ? frame0 : frame1).current
       if (!frame) return
       active.current = next
+      if (resumeAt > 0) resumeSeek.current = { deck: next, position: resumeAt }
       const deck = decks.current[next]
       deck.gain = fading ? 0 : 1
       deck.manualStart = fading
@@ -531,9 +545,49 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       discardPreload()
       updateQueue([{ ...entry, id: ++queueId.current }, ...queueRef.current])
     },
+    addToQueue: (entry: TrackRef) => {
+      if (!queueRef.current.length) discardPreload()
+      updateQueue([...queueRef.current, { ...entry, id: ++queueId.current }])
+    },
     removeQueued: (id: number) => {
       discardPreload()
       updateQueue(queueRef.current.filter((entry) => entry.id !== id))
+    },
+    moveQueued: (id: number, targetIndex: number) => {
+      const entries = [...queueRef.current]
+      const from = entries.findIndex(entry => entry.id === id)
+      if (from < 0 || targetIndex < 0 || targetIndex >= entries.length || from === targetIndex) return
+      entries.splice(targetIndex, 0, ...entries.splice(from, 1))
+      discardPreload()
+      updateQueue(entries)
+    },
+    clearQueue: () => {
+      discardPreload()
+      updateQueue([])
+    },
+    queueRadio: (entries: TrackRef[]) => {
+      discardPreload()
+      updateQueue([...entries.map(entry => ({...entry,id:++queueId.current})),...queueRef.current])
+    },
+    restoreQueue: (entries: TrackRef[]) => {
+      const valid = entries.filter(entry => live.current.playlists.some(p => p.id === entry.plId &&
+        p.tracks.some(t => t.url === entry.url)))
+      updateQueue(valid.map(entry => ({...entry,id:++queueId.current})))
+    },
+    onTrackOrderChanged: (plId: string, order: number[]) => {
+      discardPreload()
+      const current = live.current.current
+      const original = live.current.playlists.find(p => p.id === plId)?.tracks ?? []
+      const urls = new Set(order.map(index => original[index]?.url))
+      updateQueue(queueRef.current.filter(entry => entry.plId !== plId || urls.has(entry.url)))
+      if (current?.plId !== plId) return
+      const idx = order.indexOf(current.idx)
+      if (idx === -1) stop()
+      else {
+        const next = { plId, idx }
+        live.current.current = next
+        setCurrent(next)
+      }
     },
     playTrack,
     toggle: () => {
@@ -547,6 +601,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     next: () => advance(false),
     prev,
     seek: (ms: number) => {
+      resumeSeek.current = null
       decks.current[active.current].widget?.seekTo(ms)
       setPosition(ms)
     },

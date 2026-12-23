@@ -1,4 +1,7 @@
 import AccountHub from './components/AccountHub'
+import MiniPlayer from './components/MiniPlayer'
+import PlaylistOrganizer from './components/PlaylistOrganizer'
+import { readPlayback, savePlayback, type PlaybackState } from './lib/playbackBookmark'
 import { useMemo, useEffect, useRef, useState } from 'react'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
@@ -23,10 +26,10 @@ import { THEMES, applyTheme } from './lib/themes'
 import { effectiveEffects } from './lib/effects'
 import { fileToCover } from './lib/background'
 import { pickImageFile } from './lib/pickImage'
-import { Download, ListMusic, ListPlus, Image as ImageIcon, Pencil, Plus, RotateCcw, Share2, Trash2 } from 'lucide-react'
+import { Radio, ExternalLink, Heart, UserRound, Download, ListMusic, ListPlus, Image as ImageIcon, Pencil, Plus, RotateCcw, Share2, Trash2 } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { DOWNLOAD_PAGE, SC_LINK, isSoundCloudSet, resolveSoundCloudLink } from './lib/links'
+import { DOWNLOAD_PAGE, SC_LINK, artistUrl, openUrl, isSoundCloudSet, resolveSoundCloudLink } from './lib/links'
 import { fetchSoundCloudSet, type ImportProgress } from './lib/soundcloudImport'
 import { useSmoothScroll } from './hooks/useSmoothScroll'
 import QuitConfirmModal from './components/QuitConfirmModal'
@@ -75,10 +78,19 @@ export default function App() {
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null)
   const [details, setDetails] = useState<string | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
+  type MiniWindow = [number, number, boolean, boolean]
+  const [mini, setMini] = useState<MiniWindow | null>(null)
+  const [pinned, setPinned] = useState(false)
+  const resizingMini = useRef(false)
+  const [organizer, setOrganizer] = useState<{ id: string; tracks: Track[] } | null>(null)
+  const [savedPlayback] = useState(readPlayback)
+  const bookmark = useRef<PlaybackState>(savedPlayback)
+  const queueRestored = useRef(false)
+  const started = useRef(false)
   const changingFullscreen = useRef(false)
   const [quitOpen, setQuitOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
-  const [browser, setBrowser] = useState<'search' | 'queue' | null>(null)
+  const [browser, setBrowser] = useState<'search' | 'queue' | 'history' | null>(null)
   const [undo, setUndo] = useState<{ plId: string; index: number; track: Track } | null>(null)
   const importing = useRef(false)
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null)
@@ -91,8 +103,47 @@ export default function App() {
   const active = playable.find((p) => p.id === viewId) ?? lib.playlists[0]
   const cur = player.current
 
+  if (cur) started.current = true
+  const savedTrack = savedPlayback.track
+  const resumePlaylist = !started.current && savedTrack ? playable.find(p => p.id === savedTrack.plId && p.tracks.some(t => t.url === savedTrack.url)) : undefined
+  const resumeIndex = resumePlaylist?.tracks.findIndex(t => t.url === savedTrack?.url) ?? -1
+  const resumeTrack = resumePlaylist?.tracks[resumeIndex]
+  useEffect(() => {
+    if (!lib.ready || queueRestored.current) return
+    queueRestored.current = true
+    player.restoreQueue(savedPlayback.queue)
+  }, [lib.ready])
+  useEffect(() => {
+    if (!lib.ready) return
+    const track = cur && playable.find(p => p.id === cur.plId)?.tracks[cur.idx]
+    bookmark.current = {
+      track: cur && track
+        ? { plId: cur.plId, url: track.url, position: player.position, duration: player.duration }
+        : resumeTrack ? savedTrack : null,
+      queue: player.queue.map(({plId,url}) => ({plId,url}))
+    }
+  }, [lib.ready, cur, playable, player.position, player.duration, player.queue, resumeTrack, savedTrack])
+  useEffect(() => {
+    if (!lib.ready) return
+    const persist = () => savePlayback(bookmark.current)
+    const timer = window.setInterval(persist, 4000)
+    const onVisibility = () => { if (document.hidden) persist() }
+    window.addEventListener('pagehide',persist)
+    document.addEventListener('visibilitychange',onVisibility)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('pagehide',persist)
+      document.removeEventListener('visibilitychange',onVisibility)
+    }
+  }, [lib.ready])
+  useEffect(() => {
+    if (lib.ready && queueRestored.current) savePlayback(bookmark.current)
+  }, [lib.ready, player.playing, player.queue])
+
   const togglePlay = (): void => {
     if (cur) player.toggle()
+    else if (resumePlaylist && savedTrack) void player.playTrack(resumePlaylist.id,resumeIndex,false,
+      savedTrack.duration > 0 && savedTrack.position >= savedTrack.duration ? 0 : savedTrack.position)
     else if (player.queue.length) player.next()
     else if (active) void player.playTrack(active.id, 0)
   }
@@ -221,8 +272,25 @@ export default function App() {
     document.title = player.now?.title ? `${player.now.title} · Sync` : 'Sync'
   }, [player.now])
 
+  const toggleMini = async (): Promise<void> => {
+    if (resizingMini.current || fullscreen) return
+    resizingMini.current = true
+    try {
+      const restore = await invoke<MiniWindow | null>('mini_player_window',{restore:mini})
+      setMini(restore)
+      setPinned(restore?.[3] ?? false)
+    } catch { setToast(lang === 'de' ? 'Mini-Player konnte nicht umgeschaltet werden.' : 'Could not switch mini-player mode.') }
+    finally { resizingMini.current = false }
+  }
+  const togglePin = async (): Promise<void> => {
+    try {
+      await invoke('pin_mini_player',{enabled:!pinned})
+      setPinned(!pinned)
+    } catch { setToast(lang === 'de' ? 'Fenster konnte nicht angeheftet werden.' : 'Could not pin the window.') }
+  }
+
   const changeFullscreen = async (enabled: boolean): Promise<void> => {
-    if (changingFullscreen.current) return
+    if (changingFullscreen.current || mini) return
     changingFullscreen.current = true
     try {
       await getCurrentWindow().setFullscreen(enabled)
@@ -238,7 +306,8 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement
-      const dialogOpen = showChangelog || details !== null || menu !== null || quitOpen || importOpen || browser !== null
+      if (organizer && e.key === 'Escape') { setOrganizer(null); return }
+      const dialogOpen = organizer !== null || showChangelog || details !== null || menu !== null || quitOpen || importOpen || browser !== null
       if (!e.repeat && !dialogOpen && (e.key === 'F11' || (fullscreen && e.key === 'Escape'))) {
         e.preventDefault()
         void changeFullscreen(!fullscreen)
@@ -253,6 +322,7 @@ export default function App() {
       }
       if (
         browser !== null ||
+        organizer !== null ||
         showChangelog ||
         details !== null ||
         menu !== null ||
@@ -299,6 +369,7 @@ export default function App() {
       return false
     }
     const plId = active.id
+    if (active.tracks.some(track => track.url === url)) return false
     const info = await window.api.trackInfo(url).catch(() => null)
     lib.addTrack(plId, {
       url,
@@ -317,7 +388,8 @@ export default function App() {
   // Eigenes Cover des laufenden Titels geht vor dem SoundCloud-Cover
   const curTrack = cur ? playable.find((p) => p.id === cur.plId)?.tracks[cur.idx] : undefined
   const art = curTrack?.cover || player.now?.art
-  const nowShown = player.now ? { ...player.now, art: art ?? '' } : null
+  const nowShown = player.now ? { ...player.now, art: art ?? '' }
+    : resumeTrack ? {title:resumeTrack.title,artist:resumeTrack.artist,art:resumeTrack.cover || resumeTrack.thumb,url:resumeTrack.url} : null
   const playingHere = cur?.plId === active.id
   const detailsPl = details ? lib.playlists.find((p) => p.id === details) : undefined
 
@@ -336,14 +408,57 @@ export default function App() {
     setToast(translate(lang, 'queuedNext'))
   }
 
+  const toggleTrackLike = (url: string): void => {
+    const index = favorites.tracks.findIndex((t) => t.url === url)
+    if (index >= 0) player.onTrackRemoved(favorites.id, index)
+    lib.toggleLike(url)
+  }
+
+  const startArtistRadio = (plId: string, index: number, track: Track): void => {
+    const source = artistUrl(track.url)?.toLowerCase()
+    if (!source) return
+    const seen = new Set([track.url])
+    const matches: TrackRef[] = []
+    for (const playlist of playable) {
+      for (const candidate of playlist.tracks) {
+        if (seen.has(candidate.url) || artistUrl(candidate.url)?.toLowerCase() !== source) continue
+        seen.add(candidate.url)
+        matches.push({plId:playlist.id,url:candidate.url})
+      }
+    }
+    if (!matches.length) {
+      setToast(translate(lang,'artistRadioEmpty'))
+      return
+    }
+    for (let i=matches.length-1;i>0;i--) {
+      const j = Math.floor(Math.random()*(i+1))
+      ;[matches[i],matches[j]] = [matches[j],matches[i]]
+    }
+    player.queueRadio(matches)
+    void player.playTrack(plId,index)
+    setToast(translate(lang,'artistRadioStarted'))
+  }
+
   const openTrackMenu = (plId: string, index: number, x: number, y: number): void => {
-    const track = lib.playlists.find((p) => p.id === plId)?.tracks[index]
+    const track = playable.find((p) => p.id === plId)?.tracks[index]
     if (!track) return
+    const artist = artistUrl(track.url)
     const items: MenuItem[] = [
-      { id: 'next', label: translate(lang, 'playNextTrack'), icon: ListPlus, onClick: () => enqueueNext({ plId, url: track.url }) },
-      { id: 'cover', label: translate(lang, 'ctxChangeCover'), icon: ImageIcon, onClick: () => void askCover(plId, index) }
+      { id: 'playlist', label: translate(lang, 'addToList'), icon: ListMusic, onClick: () => choosePlaylist(track, x, y) },
+      { id: 'like', label: translate(lang, lib.likedUrls.includes(track.url) ? 'unlikeTrack' : 'likeTrack'), icon: Heart, onClick: () => toggleTrackLike(track.url) },
+      { id: 'queue', label: translate(lang, 'addToQueue'), icon: ListPlus, onClick: () => {
+        player.addToQueue({ plId, url: track.url })
+        setToast(translate(lang, 'queuedTrack'))
+      } },
+      { id: 'radio', label: translate(lang, 'artistRadio'), icon: Radio, disabled: !artist, onClick: () => startArtistRadio(plId,index,track) },
+      { id: 'share', label: translate(lang, 'ctxShare'), icon: Share2, onClick: () => void shareTrack(track.url) },
+      { id: 'artist', label: translate(lang, 'openArtist'), icon: UserRound, dividerBefore: true, disabled: !artist, onClick: () => openUrl(artist) },
+      { id: 'song', label: translate(lang, 'openSong'), icon: ExternalLink, onClick: () => openUrl(track.url) }
     ]
-    if (track.cover) {
+    if (plId !== favorites.id) {
+      items.push({ id: 'cover', label: translate(lang, 'ctxChangeCover'), icon: ImageIcon, dividerBefore: true, onClick: () => void askCover(plId, index) })
+    }
+    if (track.cover && plId !== favorites.id) {
       items.push({
         id: 'reset',
         label: translate(lang, 'ctxResetCover'),
@@ -510,12 +625,12 @@ export default function App() {
 
   return (
     <LangContext.Provider value={lang}>
-    <div className={fullscreen ? "app app-fullscreen" : "app"}>
+    <div className={mini ? "app app-mini" : fullscreen ? "app app-fullscreen" : "app"}>
       <div className="app-bg" style={bgUrl ? { backgroundImage: `url("${bgUrl}")`, opacity: bgOpacity } : undefined}>
         {bgVideo && <video className="app-bg-video" src={bgVideo} autoPlay loop muted playsInline aria-hidden="true" />}
       </div>
       {fx.snow && theme.id === 'winter' && <div className="snow" />}
-      {!fullscreen && <TitleBar
+      {!fullscreen && !mini && <TitleBar
         page={page}
         onSelectPage={setPage}
         minimizeToTray={lib.settings.minimizeToTray}
@@ -525,7 +640,7 @@ export default function App() {
         <FullscreenView title={nowShown?.title} artist={nowShown?.artist} artwork={nowShown?.art}
           showBackdrop={fx.coverBg} onExit={() => void changeFullscreen(false)} />
       )}
-      <div className="content" hidden={fullscreen}>
+      <div className="content" hidden={fullscreen || !!mini}>
         <Sidebar favorites={favorites}
           playlists={lib.playlists}
           activeId={page === 'library' ? active.id : ''}
@@ -546,7 +661,7 @@ export default function App() {
           />
           <div className="main-tint" />
           {page === 'home' ? (
-            <HomeView playlists={playable} history={lib.recentTracks} analytics={lib.analytics} onSearch={() => setBrowser('search')}
+            <HomeView playlists={playable} history={lib.recentTracks} analytics={lib.analytics} onSearch={() => setBrowser('search')} onHistory={() => setBrowser('history')}
               onPlay={(id, index) => void player.playTrack(id, index)} onContext={openPlaylistMenu} onSelect={(id) => {
               setViewId(id)
               setPage('library')
@@ -575,16 +690,12 @@ export default function App() {
             key={active.id}
             playlist={active}
             likedUrls={lib.likedUrls}
-            onLike={(url) => {
-              const index = favorites.tracks.findIndex((t) => t.url === url)
-              if (index >= 0) player.onTrackRemoved(favorites.id, index)
-              lib.toggleLike(url)
-            }}
-            onShare={shareTrack}
+            onLike={toggleTrackLike}
             onDownload={downloadTrack}
             onChoosePlaylist={choosePlaylist}
             currentIndex={playingHere ? (cur?.idx ?? null) : null}
             playing={player.playing}
+            onOrganize={active.id === favorites.id ? undefined : () => setOrganizer({id:active.id,tracks:active.tracks})}
             onPlayAll={() => (playingHere ? player.toggle() : void player.playTrack(active.id, 0))}
             onPlayTrack={(i) => void player.playTrack(active.id, i)}
             onAddTrack={addTrack}
@@ -602,14 +713,17 @@ export default function App() {
           )}
         </main>
       </div>
-      <PlayerBar
+      {mini ? <MiniPlayer track={nowShown} playing={player.playing} pinned={pinned}
+        onToggle={togglePlay} onPrev={player.prev} onNext={player.next}
+        onExpand={() => void toggleMini()} onPin={() => void togglePin()} /> : <PlayerBar
+        onToggleMini={() => void toggleMini()}
         now={nowShown}
         fullscreen={fullscreen}
         snowDrifts={theme.id === 'winter' && fx.snowDrifts}
         onToggleFullscreen={() => void changeFullscreen(!fullscreen)}
         playing={player.playing}
-        position={player.position}
-        duration={player.duration}
+        position={player.position || (!cur && resumeTrack ? savedTrack?.position ?? 0 : 0)}
+        duration={player.duration || (!cur && resumeTrack ? savedTrack?.duration ?? 0 : 0)}
         volume={lib.volume}
         shuffle={player.shuffle}
         repeat={player.repeat}
@@ -627,13 +741,19 @@ export default function App() {
           e.preventDefault()
           openTrackMenu(cur.plId, cur.idx, e.clientX, e.clientY)
         }}
-      />
+      />}
       <iframe ref={player.frameRefs[0]} className="sc-frame" title="SoundCloud-Audio A" allow="autoplay" />
       <iframe ref={player.frameRefs[1]} className="sc-frame" title="SoundCloud-Audio B" allow="autoplay" />
       {theme.id === 'sakura' && lib.settings.sakuraPetals && fx.animations && <SakuraPetals />}
       {theme.id === 'winter' && <div className="frost" />}
       {fx.snow && theme.id === 'winter' && <div className="snow-front" />}
       {showChangelog && <ChangelogModal entry={LATEST} onClose={closeChangelog} />}
+      {organizer && active.id === organizer.id && active.tracks === organizer.tracks &&
+        <PlaylistOrganizer playlist={active} de={lang === 'de'} onClose={() => setOrganizer(null)} onSave={(order) => {
+          player.onTrackOrderChanged(active.id,order)
+          lib.organizeTracks(active.id,order)
+          setOrganizer(null)
+        }} />}
       {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
       {detailsPl && (
         <PlaylistDetailsModal
@@ -642,11 +762,12 @@ export default function App() {
           onClose={() => setDetails(null)}
         />
       )}
-      {browser && <TrackBrowser key={browser} mode={browser} playlists={lib.playlists} queue={player.queue}
+      {browser && <TrackBrowser key={browser} mode={browser} playlists={browser === 'search' ? lib.playlists : playable} queue={player.queue}
+        history={lib.listeningHistory} onMove={player.moveQueued} onClear={player.clearQueue}
         onPlay={(id, index) => void player.playTrack(id, index)} onQueue={enqueueNext} onRemove={player.removeQueued}
         onClose={() => setBrowser(null)} />}
       {importOpen && <ImportPlaylistModal progress={progressText} onImport={importSet} onClose={() => setImportOpen(false)} />}
-      {quitOpen && <QuitConfirmModal onConfirm={() => void invoke('quit_app')} onCancel={() => setQuitOpen(false)} />}
+      {quitOpen && <QuitConfirmModal onConfirm={() => { savePlayback(bookmark.current); void invoke('quit_app') }} onCancel={() => setQuitOpen(false)} />}
       {downloadNotice !== null && (
         <div key={downloadNotice} className={`toast toast-download${downloadNoticeLeaving ? ' leaving' : ''}`} role="status">
           <span className="tb-dot" aria-hidden="true" />

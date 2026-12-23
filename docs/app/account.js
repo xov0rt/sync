@@ -34,21 +34,33 @@ export function mergeLibrary(...sources) {
   return {version:1,tracks:[...songs.values()],lists:[...lists.values()]}
 }
 
-// The website and its player share a session in the same browser tab.
-const webSessionKey = location.origin === 'https://xov0rt.github.io' ? 'sync.web.account.v1' : null
-let session
-try {
-  if (webSessionKey) session = JSON.parse(sessionStorage.getItem(webSessionKey))
-} catch {}
+const sessionKey = 'sync.account.session.v1'
+function readSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(sessionKey))
+    if (typeof saved?.refresh_token === 'string' && typeof saved.access_token === 'string' &&
+        Number.isFinite(saved.expires_at) && saved.user?.id) return saved
+  } catch {}
+  return null
+}
+
+let session = readSession()
+if (!session && location.origin === 'https://xov0rt.github.io') {
+  try {
+    const previous = JSON.parse(sessionStorage.getItem('sync.web.account.v1'))
+    if (previous?.refresh_token && previous.user?.id) setSession(previous)
+    sessionStorage.removeItem('sync.web.account.v1')
+  } catch {}
+}
+
 function setSession(next) {
   session = next
-  if (webSessionKey) {
-    try {
-      if (next) sessionStorage.setItem(webSessionKey,JSON.stringify(next))
-      else sessionStorage.removeItem(webSessionKey)
-    } catch {}
-  }
+  try {
+    if (next) localStorage.setItem(sessionKey,JSON.stringify(next))
+    else localStorage.removeItem(sessionKey)
+  } catch {}
 }
+
 const profileEvent = 'sync-profile'
 export function currentProfile() {
   if (!session) return null
@@ -59,7 +71,21 @@ export function currentProfile() {
     ? meta.sync_avatar
     : typeof meta.avatar_url === 'string' && /^https:\/\/cdn\.discordapp\.com\/(avatars|embed\/avatars)\//.test(meta.avatar_url)
       ? meta.avatar_url : ''
-  return {name, avatar}
+  const badge = session.user.app_metadata?.sync_badge === 'OWNER' &&
+    session.user.app_metadata?.sync_username?.toLowerCase() === 'xyz' ? 'OWNER' : 'USER'
+  return {name, avatar, badge}
+}
+export function profileBadges(role) {
+  const group = document.createElement('span')
+  group.className = 'account-badges'
+  for (const text of role === 'OWNER' ? ['OWNER','sync'] : ['USER']) {
+    const badge = document.createElement('span')
+    badge.className = 'account-badge'
+    badge.dataset.badge = text
+    badge.textContent = text
+    group.append(badge)
+  }
+  return group
 }
 async function resizeAvatar(file) {
   if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw Error('image')
@@ -99,9 +125,15 @@ async function discord(desktop) {
     return
   }
   const android = location.hostname === 'appassets.androidplatform.net'
-  const redirect = android ? 'io.github.xov0rt.sync.mobile://auth/callback' : new URL('./',location.href).href
+  const redirect = android ? 'io.github.xov0rt.sync.mobile://auth/callback'
+    : webSessionKey && location.pathname === '/sync/' ? new URL('./app/',location.href).href
+    : new URL('./',location.href).href
   const url = new URL(endpoint+'/auth/v1/authorize')
   url.search = new URLSearchParams({provider:'discord',redirect_to:redirect,code_challenge:challenge,code_challenge_method:'s256'})
+  if (webSessionKey) {
+    if (location.pathname === '/sync/') sessionStorage.setItem('sync.oauth.return', 'website')
+    else sessionStorage.removeItem('sync.oauth.return')
+  }
   sessionStorage.setItem(verifierKey,JSON.stringify({verifier,expires:Date.now()+600000}))
   location.assign(url.href)
 }
@@ -223,8 +255,7 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
       const details = add(profile,'div','')
       details.className = 'account-profile-details'
       add(details,'strong',identity.name)
-      const badge = add(details,'span','USER')
-      badge.className = 'account-badge'
+      details.append(profileBadges(identity.badge))
       profile.className = 'account-profile'
       if (identity.avatar) {
         const image = new Image()
@@ -250,8 +281,10 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
           draw(copy.saved)
         })
       }
-      add(form,'small',t[9])
-      action(8,() => run(async () => { await sync(read,apply); draw(t[10]) }))
+      if (read && apply) {
+        add(form,'small',t[9])
+        action(8,() => run(async () => { await sync(read,apply); draw(t[10]) }))
+      }
       action(5,() => {
         const token = session.access_token
         setSession(null)
@@ -270,7 +303,6 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
           draw(login[error.message === 'disabled' ? 1 : 2])
         }
       })
-      add(form,'small',t[15])
       const name = field('text',13,'username')
       if (signup) {
         name.placeholder = copy.username

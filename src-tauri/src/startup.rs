@@ -53,16 +53,19 @@ struct StartupSettings {
 }
 
 pub fn begin(app: &AppHandle) -> StartupDelay {
-    let use_splash_art = super::library_path(app)
+    let style = super::library_path(app)
         .ok()
         .and_then(|path| std::fs::read(path).ok())
         .and_then(|json| serde_json::from_slice::<StartupPreferences>(&json).ok())
         .and_then(|library| library.settings.and_then(|settings| settings.startup_style))
-        .as_deref()
-        == Some("splash");
+        .unwrap_or_else(|| "splash".to_string());
+
+    if style == "none" {
+        return StartupDelay::splash(Duration::ZERO);
+    }
 
     #[cfg(windows)]
-    if !use_splash_art {
+    if style == "terminal" {
         if let Ok(opened_marker) = terminal(app) {
             return StartupDelay {
                 show_at: Instant::now() + Duration::from_secs(8),
@@ -70,8 +73,6 @@ pub fn begin(app: &AppHandle) -> StartupDelay {
             };
         }
     }
-    #[cfg(not(windows))]
-    let _ = use_splash_art;
 
     if let Some(config) = app
         .config()

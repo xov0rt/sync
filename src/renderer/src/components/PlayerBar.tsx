@@ -2,6 +2,7 @@ import { useRef, useState, type MouseEvent } from 'react'
 import {
   ListMusic,
   Maximize,
+  PictureInPicture2,
   Minimize,
   Music,
   Pause,
@@ -26,6 +27,7 @@ interface Props {
   now: Now | null
   fullscreen: boolean
   snowDrifts: boolean
+  onToggleMini: () => void
   onToggleFullscreen: () => void
   playing: boolean
   position: number
@@ -146,6 +148,9 @@ export default function PlayerBar(p: Props) {
           <VolIcon size={20} strokeWidth={1.75} />
         </button>
         <Slider className="vol-slider" label={t('volume')} value={p.volume} max={100} onChange={p.onVolume} />
+        {!p.fullscreen && <button className="ctl" type="button" onClick={p.onToggleMini} title="Mini-player" aria-label="Mini-player">
+          <PictureInPicture2 size={18} />
+        </button>}
         <button className="ctl" onClick={p.onToggleFullscreen} aria-pressed={p.fullscreen}
           title={t(p.fullscreen ? 'exitFullscreen' : 'listeningView') + ' (F11)'}
           aria-label={t(p.fullscreen ? 'exitFullscreen' : 'listeningView')}>

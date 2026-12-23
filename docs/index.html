@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
+  <link rel="stylesheet" href="./app/account.css">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A lightweight SoundCloud player for Windows.">
   <title>sync · Desktop music player</title>
@@ -15,10 +17,11 @@
     .wrap{width:min(1140px,92%);margin:auto}
     .sky{position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 32% 14%,#261937 0%,transparent 55%),radial-gradient(ellipse at 88% 40%,#181426,transparent 58%),#08070b}
     .sky:after{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--light-x) var(--light-y),#b184e813,transparent)}
-    .site-intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at center,#1d1329,#08070b 72%);animation:intro-away .45s 1.15s both}
+    .site-intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,#1d1329,#08070b 72%);animation:intro-away .9s 2.45s both}
     .site-intro[hidden]{display:none}
-    .site-intro span{font-size:clamp(110px,29vw,420px);line-height:1;font-weight:800;letter-spacing:-.09em;color:#e4ccff;text-shadow:0 0 80px #9f58ff66;clip-path:inset(0 100% 0 0);animation:intro-type .65s steps(4,end) .1s both}
-    @keyframes intro-type{to{clip-path:inset(0 -8% 0 0)}}
+    .intro-word{display:flex;font-size:clamp(110px,29vw,420px);line-height:1;font-weight:800;letter-spacing:-.09em;color:#e4ccff}
+    .intro-word span{animation:intro-letter .85s both cubic-bezier(.16,1,.3,1);animation-delay:calc(.22s + var(--letter) * .28s);text-shadow:0 0 .11em #b37bff80,0 0 .30em #8555dd75}
+    @keyframes intro-letter{from{opacity:0;transform:translateY(.12em);filter:blur(.035em)}to{opacity:1;transform:none;filter:none}}
     @keyframes intro-away{from{opacity:1}to{opacity:0;visibility:hidden}}
     .site-account{position:relative}
     .site-account summary{display:grid;place-items:center;list-style:none;padding:0;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;cursor:pointer;color:#d9bdff;background:#ffffff0b}
@@ -69,7 +72,11 @@
     .preview-status{font-size:13px;color:#b1aabd;margin:12px 0 0}
     dialog{padding:0;max-width:96vw;max-height:94vh;border:0;background:transparent;overflow:auto;cursor:zoom-out}
     dialog::backdrop{background:#030208ed;backdrop-filter:blur(12px)}
-    dialog img{display:block;width:min(95vw,148vh)}
+    #showcase-dialog img{display:block;width:min(95vw,148vh)}
+    #site-profile{--accent:#bb90ff;color:#faf8ff;width:min(92vw,460px);background:#1b1524;border:1px solid var(--line);border-radius:20px;cursor:auto}
+    #site-profile>form{display:flex;justify-content:flex-end;padding:6px 12px 0}
+    #site-profile>form button{padding:4px 10px;border:0;background:transparent;color:inherit;cursor:pointer;font-size:22px}
+    #site-profile .sync-account{padding:5px 22px 22px}
     @media(max-width:850px){
       .hero{grid-template-columns:1fr;gap:36px;text-align:center;padding:36px 0 52px}
       .intro p{margin:16px auto 22px}
@@ -86,7 +93,7 @@
       article+article{border-left:none;border-top:1px solid var(--line)}
       article svg{position:absolute;left:8px;top:26px}
       article h2{margin-top:0}
-      dialog img{width:155vw;max-width:none}
+      #showcase-dialog img{width:155vw;max-width:none}
     }
     @media(max-width:460px){.site-header{flex-direction:column;gap:12px}nav{gap:clamp(8px,2.4vw,16px)}}
     @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
@@ -98,7 +105,7 @@
   </style>
 </head>
 <body>
-  <div class="site-intro" hidden aria-hidden="true"><span>sync</span></div>
+  <div class="site-intro" hidden aria-hidden="true"><div class="intro-word"><span style="--letter:0">s</span><span style="--letter:1">y</span><span style="--letter:2">n</span><span style="--letter:3">c</span></div></div>
   <div class="sky" aria-hidden="true"></div>
   <header class="wrap site-header">
     <a class="brand" href="./"><img src="data:image/png;base64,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" width="32" height="32" alt="">sync</a>
@@ -109,7 +116,7 @@
       <a href="https://github.com/xov0rt/sync">GitHub</a>
       <details class="site-account">
         <summary aria-label="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><img alt="" hidden></summary>
-        <div class="account-menu"><strong hidden></strong><a href="./app/#account">Sign in</a></div>
+        <div class="account-menu"><strong hidden></strong><div class="menu-badges"></div><a href="./app/#account">Sign in</a></div>
       </details>
     </nav>
   </header>
@@ -118,7 +125,7 @@
       <div class="intro">
         <h1>SoundCloud<br><span>on Windows.</span></h1>
         <p>Bring your tracks and playlists together in sync, a lightweight desktop player.</p>
-      <div class="download-row"><a class="button" href="https://github.com/xov0rt/sync/releases/tag/b.0-sync-14"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7.4v7.4H1zM9.6 1H17v7.4H9.6zM1 9.6h7.4V17H1zM9.6 9.6H17V17H9.6z"/></svg>Download for Windows</a></div>
+      <div class="download-row"><a class="button" href="https://github.com/xov0rt/sync/releases/tag/b.0-sync-15"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7.4v7.4H1zM9.6 1H17v7.4H9.6zM1 9.6h7.4V17H1zM9.6 9.6H17V17H9.6z"/></svg>Download for Windows</a></div>
       </div>
       <figure id="showcase">
         <button class="zoom" aria-label="Enlarge sync preview"><img class="showcase" src="player.png" width="1273" height="795" fetchpriority="high" alt="sync with playlists, recently played tracks and listening analytics"></button>
@@ -162,9 +169,21 @@
         <p class="preview-status" id="discord-status">Connecting to Discord…</p>
       </div>
     </section>
-      <p>Update <strong>b.0-sync-14</strong> · All profiles now display the USER badge.</p>
+      <section class="community" aria-labelledby="latest-release">
+      <div>
+        <h2 id="latest-release">What’s new</h2>
+        <p><strong>b.0-sync-15</strong> · Windows</p>
+      </div>
+      <ul>
+        <li>Compact mini-player and resume after restart</li>
+        <li>Editable queue, playlist organizer and listening history</li>
+        <li>Artist radio based on your library</li>
+        <li>Persistent sign-in and more startup options</li>
+      </ul>
+    </section>
   </main>
-  <dialog aria-label="sync preview"><img src="player.png" alt="sync home screen"></dialog>
+  <dialog id="site-profile" aria-label="sync account"><form method="dialog"><button aria-label="Close account">×</button></form><div id="site-profile-panel"></div></dialog>
+  <dialog id="showcase-dialog" aria-label="sync preview"><img src="player.png" alt="sync home screen"></dialog>
   <script>
     const opener = document.querySelector('.site-intro');
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -173,12 +192,12 @@
       if (!seen) {
         opener.hidden = false;
         opener.addEventListener('animationend', event => { if (event.target === opener) opener.hidden = true; });
-        setTimeout(() => { opener.hidden = true; }, 1800);
+        setTimeout(() => { opener.hidden = true; }, 3500);
       }
     }
     function renderSiteAccount() {
       let session;
-      try { session = JSON.parse(sessionStorage.getItem('sync.web.account.v1')); } catch {}
+      try { session = JSON.parse(localStorage.getItem('sync.account.session.v1') || sessionStorage.getItem('sync.web.account.v1')); } catch {}
       const profile = session?.user?.user_metadata || {};
       const name = session?.user?.app_metadata?.sync_username || profile.global_name || profile.full_name || profile.username;
       const image = document.querySelector('.site-account img');
@@ -194,15 +213,27 @@
       label.hidden = !name;
       label.textContent = name || '';
       link.textContent = session?.user ? 'Manage account' : 'Sign in';
+      const badges = document.querySelector('.menu-badges');
+      badges.replaceChildren();
+      if (session?.user?.app_metadata?.sync_badge === 'OWNER' && session.user.app_metadata.sync_username?.toLowerCase() === 'xyz') {
+        for (const text of ['OWNER','sync']) {
+          const badge = document.createElement('span');
+          badge.className = 'account-badge';
+          badge.dataset.badge = badge.textContent = text;
+          badges.append(badge);
+        }
+      }
     }
     renderSiteAccount();
     window.addEventListener('pageshow',renderSiteAccount);
+    window.addEventListener('storage',event => { if (event.key === 'sync.account.session.v1') renderSiteAccount(); });
+    window.addEventListener('sync-profile',renderSiteAccount);
     if (navigator.language.startsWith('de')) {
       document.querySelector('.apk').textContent = 'Neue Android-App herunterladen ↓';
       document.querySelector('.ios-start a').textContent = 'Auf dem iPhone einrichten →';
       document.querySelector('.ios-start span').textContent = 'In Safari öffnen · Teilen · Zum Home-Bildschirm';
     }
-    const modal = document.querySelector('dialog');
+    const modal = document.getElementById('showcase-dialog');
     document.querySelector('.zoom').onclick = () => modal.showModal();
     modal.onclick = () => modal.close();
 
@@ -283,6 +314,38 @@
     showDiscordStatus();
     window.setInterval(showDiscordStatus, 60_000);
     document.addEventListener('visibilitychange', showDiscordStatus);
+  </script>
+  <script type="module">
+    const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const dialog = document.getElementById('site-profile');
+    const target = document.getElementById('site-profile-panel');
+    async function openAccount(callback) {
+      document.querySelector('.site-account').open = false;
+      if (!dialog.open) dialog.showModal();
+      try {
+        const {accountPanel,finishDiscord} = await import('./app/account.js');
+        let failed = false;
+        if (callback) {
+          try { await finishDiscord(callback.get('code')); }
+          catch { failed = true; }
+        }
+        accountPanel(target,navigator.language.split('-')[0],undefined,undefined,undefined,failed);
+      } catch {
+        target.textContent = 'Account unavailable. Please try again.';
+      }
+    }
+    const query = new URLSearchParams(location.search);
+    if (query.has('code') || query.has('error')) {
+      history.replaceState(null,'',location.pathname);
+      try { sessionStorage.removeItem('sync.oauth.return'); } catch {}
+      void openAccount(query);
+    }
+    document.querySelector('.account-menu a').addEventListener('click', event => {
+      if (isIOS) return;
+      event.preventDefault();
+      void openAccount();
+    });
   </script>
 </body>
 </html>

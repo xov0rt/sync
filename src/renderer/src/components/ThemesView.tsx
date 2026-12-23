@@ -1,4 +1,4 @@
-import { Moon, Palette, Snowflake, Sun } from 'lucide-react'
+import { Clock3, Moon, Palette, Snowflake, Sun } from 'lucide-react'
 import { COLOR_THEMES, SPECIAL_THEMES, THEMES, type ThemeDef } from '../lib/themes'
 import { useT, type Key } from '../lib/i18n'
 import { Head, Switch } from './SettingsParts'
@@ -20,6 +20,10 @@ const THEME_NAMES: Record<ThemeId, Key> = {
 export default function ThemesView({ settings, onChange }: Props) {
   const t = useT()
 
+  const selectedSpecial = SPECIAL_THEMES.find(theme => theme.id === settings.theme)
+  const effects = settings.theme === 'winter' ? ['snow', 'snowDrifts'] as const
+    : settings.theme === 'sakura' ? ['sakuraPetals'] as const : []
+
   const card = (th: ThemeDef) => {
     const pal = THEMES[th.id][settings.mode]
     const preview = th.background
@@ -27,6 +31,7 @@ export default function ThemesView({ settings, onChange }: Props) {
       : { background: pal.bg, border: `1px solid ${pal.line}` }
     return (
       <button
+        type="button"
         key={th.id}
         className={`theme-card${settings.theme === th.id ? ' active' : ''}`}
         onClick={() => onChange({ theme: th.id })}
@@ -47,31 +52,32 @@ export default function ThemesView({ settings, onChange }: Props) {
 
       <section className="set-card">
         <Head icon={Palette} title={t('themesColor')} hint={t('themesColorHint')} />
-        <div className="theme-grid">{COLOR_THEMES.map(card)}</div>
+        <div className="theme-grid">{COLOR_THEMES.map(theme => card(theme))}</div>
       </section>
 
       <section className="set-card">
         <Head icon={Snowflake} title={t('themesSpecial')} hint={t('themesSpecialHint')} />
-        <div className="special-themes">
-          {SPECIAL_THEMES.map((theme) => {
-            const effects = theme.id === 'winter' ? ['snow', 'snowDrifts'] as const
-              : theme.id === 'sakura' ? ['sakuraPetals'] as const : []
-            return (
-              <div className="special-row" key={theme.id} role="group" aria-label={t(THEME_NAMES[theme.id])}>
-                <div className="theme-grid special-grid">{card(theme)}</div>
-                <div className="special-options">
-                  {effects.map((effect) => (
-                    <div className="special-opt" key={effect}>
-                      <div className="theme-name">{t(effect)}</div>
-                      <Switch on={settings[effect]} label={t(effect)}
-                        onToggle={() => onChange({ [effect]: !settings[effect] })} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )
-          })}
+        <div className="theme-grid special-grid">
+          {SPECIAL_THEMES.map(theme => card(theme))}
+          <button type="button" className="theme-card theme-coming-soon" disabled>
+            <span className="theme-prev" aria-hidden="true"><Clock3 size={22} /></span>
+            <span className="theme-name">{t('themeComingSoon')}</span>
+          </button>
         </div>
+        {selectedSpecial && (
+          <div className="special-settings" role="group" aria-labelledby="special-settings-title">
+            <h3 id="special-settings-title">{t('themeSettings')}</h3>
+            <div className="special-options">
+              {effects.map(effect => (
+                <div className="special-opt" key={effect}>
+                  <div className="theme-name">{t(effect)}</div>
+                  <Switch on={settings[effect]} label={t(effect)}
+                    onToggle={() => onChange({ [effect]: !settings[effect] })} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="set-card">
