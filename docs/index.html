@@ -13,11 +13,21 @@
     body{margin:0;color:#faf8ff;font:15px/1.5 "Segoe UI",system-ui,sans-serif}
     a{color:inherit;text-decoration:none}
     .wrap{width:min(1140px,92%);margin:auto}
-    .sky{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,#210c42,transparent 68%),#050408;z-index:-1}
-    .sky:after{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--light-x) var(--light-y),#a959ff22,transparent)}
-    .sky svg{position:absolute;width:124%;height:100%;left:-12%;opacity:.72;animation:drift 15s ease-in-out infinite alternate}
-    .sky svg+svg{animation:drift 11s ease-in-out infinite alternate-reverse;scale:-1 1;opacity:.38}
-    @keyframes drift{from{transform:translate(-5%,-6%) rotate(-4deg)}to{transform:translate(5%,8%) rotate(5deg)}}
+    .sky{position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 32% 14%,#261937 0%,transparent 55%),radial-gradient(ellipse at 88% 40%,#181426,transparent 58%),#08070b}
+    .sky:after{content:"";position:absolute;inset:0;background:radial-gradient(420px circle at var(--light-x) var(--light-y),#b184e813,transparent)}
+    .site-intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at center,#1d1329,#08070b 72%);animation:intro-away .45s 1.15s both}
+    .site-intro[hidden]{display:none}
+    .site-intro span{font-size:clamp(110px,29vw,420px);line-height:1;font-weight:800;letter-spacing:-.09em;color:#e4ccff;text-shadow:0 0 80px #9f58ff66;clip-path:inset(0 100% 0 0);animation:intro-type .65s steps(4,end) .1s both}
+    @keyframes intro-type{to{clip-path:inset(0 -8% 0 0)}}
+    @keyframes intro-away{from{opacity:1}to{opacity:0;visibility:hidden}}
+    .site-account{position:relative}
+    .site-account summary{display:grid;place-items:center;list-style:none;padding:0;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;cursor:pointer;color:#d9bdff;background:#ffffff0b}
+    .site-account summary::-webkit-details-marker{display:none}
+    .site-account svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75}
+    .site-account img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+    .site-account [hidden]{display:none}
+    .account-menu{position:absolute;top:calc(100% + 10px);right:0;z-index:5;min-width:155px;max-width:230px;padding:14px;display:grid;gap:8px;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:14px;background:#1a1424ee;backdrop-filter:blur(20px);box-shadow:0 12px 32px #0006}
+    .account-menu strong{color:#d8afff;text-shadow:0 0 15px #ae60ff}
     .site-header,nav,.brand,.button,.download-row,.discord-preview header{display:flex;align-items:center}
     .site-header,.discord-preview header{justify-content:space-between}
     .site-header{padding:24px 0}
@@ -78,7 +88,7 @@
       article h2{margin-top:0}
       dialog img{width:155vw;max-width:none}
     }
-    @media(max-width:390px){.site-header{flex-direction:column;gap:12px}nav{gap:18px}}
+    @media(max-width:460px){.site-header{flex-direction:column;gap:12px}nav{gap:clamp(8px,2.4vw,16px)}}
     @media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
     .ios-start{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:24px auto 0;padding:16px 20px;border:1px solid #ca92ff33;border-radius:20px;background:linear-gradient(115deg,#ab65ff1c,#25193544);color:#e9ddff;text-align:center}
     .ios-start a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:14px;color:#fff;background:linear-gradient(110deg,#9146ef,#6e31cc);font-weight:600;box-shadow:0 5px 25px #872ff638;text-decoration:none}
@@ -88,6 +98,7 @@
   </style>
 </head>
 <body>
+  <div class="site-intro" hidden aria-hidden="true"><span>sync</span></div>
   <div class="sky" aria-hidden="true"></div>
   <header class="wrap site-header">
     <a class="brand" href="./"><img src="data:image/png;base64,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" width="32" height="32" alt="">sync</a>
@@ -95,21 +106,14 @@
       <a href="#features">Features</a>
       <a href="https://github.com/xov0rt/sync/releases">Changelog</a>
       <a href="#discord">Discord</a>
-      <a href="./app/#account">Account</a>
       <a href="https://github.com/xov0rt/sync">GitHub</a>
+      <details class="site-account">
+        <summary aria-label="Account"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg><img alt="" hidden></summary>
+        <div class="account-menu"><strong hidden></strong><a href="./app/#account">Sign in</a></div>
+      </details>
     </nav>
   </header>
   <main class="wrap">
-    <div class="ios-start">
-      <div>
-      <a href="./app/#setup">Set up sync on iPhone →</a>
-      <span>Open in Safari · Share · Add to Home Screen</span>
-      </div>
-      <div>
-        <a class="apk" href="./sync-mobile-1.0.0-beta.5.apk" download>Download new Android app ↓</a>
-        <span>Android 8+ · APK · Beta 5 · New Home</span>
-      </div>
-    </div>
     <section class="hero" aria-label="sync showcase">
       <div class="intro">
         <h1>SoundCloud<br><span>on Windows.</span></h1>
@@ -117,9 +121,19 @@
       <div class="download-row"><a class="button" href="https://github.com/xov0rt/sync/releases/tag/b.0-sync-14"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M1 1h7.4v7.4H1zM9.6 1H17v7.4H9.6zM1 9.6h7.4V17H1zM9.6 9.6H17V17H9.6z"/></svg>Download for Windows</a></div>
       </div>
       <figure id="showcase">
-        <button class="zoom" aria-label="Enlarge sync preview"><img class="showcase" src="player.png" width="2560" height="1580" fetchpriority="high" alt="sync with playlists, favorites and recently played tracks"></button>
+        <button class="zoom" aria-label="Enlarge sync preview"><img class="showcase" src="player.png" width="1273" height="795" fetchpriority="high" alt="sync with playlists, recently played tracks and listening analytics"></button>
       </figure>
     </section>
+    <div class="ios-start">
+      <div>
+      <a href="./app/#setup">Set up sync on iPhone →</a>
+      <span>Open in Safari · Share · Add to Home Screen</span>
+      </div>
+      <div>
+        <a class="apk" href="./sync-mobile-1.0.0-beta.6.apk" download>Download new Android app ↓</a>
+        <span>Android 8+ · APK · Beta 6 · New Home</span>
+      </div>
+    </div>
     <section id="features" aria-label="Features">
       <article>
         <svg viewBox="0 0 24 24"><path d="M3 5h14M3 11h9M3 17h5M16 17V8l5-1"/><circle cx="13" cy="17" r="3"/></svg>
@@ -152,6 +166,37 @@
   </main>
   <dialog aria-label="sync preview"><img src="player.png" alt="sync home screen"></dialog>
   <script>
+    const opener = document.querySelector('.site-intro');
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      let seen = false;
+      try { seen = sessionStorage.getItem('sync.intro'); sessionStorage.setItem('sync.intro','1'); } catch {}
+      if (!seen) {
+        opener.hidden = false;
+        opener.addEventListener('animationend', event => { if (event.target === opener) opener.hidden = true; });
+        setTimeout(() => { opener.hidden = true; }, 1800);
+      }
+    }
+    function renderSiteAccount() {
+      let session;
+      try { session = JSON.parse(sessionStorage.getItem('sync.web.account.v1')); } catch {}
+      const profile = session?.user?.user_metadata || {};
+      const name = session?.user?.app_metadata?.sync_username || profile.global_name || profile.full_name || profile.username;
+      const image = document.querySelector('.site-account img');
+      const icon = document.querySelector('.site-account svg');
+      const label = document.querySelector('.account-menu strong');
+      const link = document.querySelector('.account-menu a');
+      const avatar = [profile.sync_avatar,profile.avatar_url].find(url => typeof url === 'string' &&
+        (url.startsWith('data:image/jpeg;base64,') || url.startsWith('https://cdn.discordapp.com/avatars/')));
+      if (avatar && session?.user) image.src = avatar;
+      else image.removeAttribute('src');
+      image.hidden = !(avatar && session?.user);
+      icon.hidden = !image.hidden;
+      label.hidden = !name;
+      label.textContent = name || '';
+      link.textContent = session?.user ? 'Manage account' : 'Sign in';
+    }
+    renderSiteAccount();
+    window.addEventListener('pageshow',renderSiteAccount);
     if (navigator.language.startsWith('de')) {
       document.querySelector('.apk').textContent = 'Neue Android-App herunterladen ↓';
       document.querySelector('.ios-start a').textContent = 'Auf dem iPhone einrichten →';
@@ -160,20 +205,6 @@
     const modal = document.querySelector('dialog');
     document.querySelector('.zoom').onclick = () => modal.showModal();
     modal.onclick = () => modal.close();
-    const sky = document.querySelector('.sky');
-    const ns = 'http://www.w3.org/2000/svg';
-    const waves = document.createElementNS(ns, 'svg');
-    waves.setAttribute('viewBox', '0 0 1600 900');
-    waves.setAttribute('preserveAspectRatio', 'none');
-    for (let i = 0; i < 38; i++) {
-      const curve = document.createElementNS(ns, 'path');
-      curve.setAttribute('d', 'M0 ' + (175 + i*11) + ' C375 ' + (800 - i*10) + ' 950 ' + (50 + i*7) + ' 1600 ' + (620 - i*9));
-      curve.setAttribute('stroke', '#b078ff');
-      curve.setAttribute('opacity', .06 + .34 * Math.sin(i*Math.PI/38));
-      curve.setAttribute('fill', 'none');
-      waves.append(curve);
-    }
-    sky.append(waves, waves.cloneNode(true));
 
     const preview = document.getElementById('discord-channels');
     const status = document.getElementById('discord-status');

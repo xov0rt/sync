@@ -34,7 +34,21 @@ export function mergeLibrary(...sources) {
   return {version:1,tracks:[...songs.values()],lists:[...lists.values()]}
 }
 
+// The website and its player share a session in the same browser tab.
+const webSessionKey = location.origin === 'https://xov0rt.github.io' ? 'sync.web.account.v1' : null
 let session
+try {
+  if (webSessionKey) session = JSON.parse(sessionStorage.getItem(webSessionKey))
+} catch {}
+function setSession(next) {
+  session = next
+  if (webSessionKey) {
+    try {
+      if (next) sessionStorage.setItem(webSessionKey,JSON.stringify(next))
+      else sessionStorage.removeItem(webSessionKey)
+    } catch {}
+  }
+}
 const profileEvent = 'sync-profile'
 export function currentProfile() {
   if (!session) return null
@@ -72,7 +86,7 @@ async function exchange(code, verifier) {
   const result = await request('/auth/v1/token?grant_type=pkce','POST',{auth_code:code,code_verifier:verifier})
   if (!result?.user?.id || !result.access_token) throw Error('oauth')
   const {access_token,refresh_token,expires_at,user} = result
-  session = {access_token,refresh_token,expires_at,user}
+  setSession({access_token,refresh_token,expires_at,user})
 }
 async function discord(desktop) {
   const settings = await request('/auth/v1/settings','GET')
@@ -114,7 +128,7 @@ async function access() {
   if (active.expires_at * 1000 < Date.now() + 60000) {
     const next = await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:active.refresh_token})
     if (session !== active) throw Error('401')
-    session = next
+    setSession(next)
   }
   return session
 }
@@ -198,7 +212,7 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
       for (const b of form.elements) b.disabled = true
       try { await fn() }
       catch (err) {
-        if (err.message === '401') session = null
+        if (err.message === '401') setSession(null)
         draw(err.message === 'username_taken' ? copy.taken : err.message === 'invalid' ? copy.invalid : t[err.message === '409' ? 12 : 11])
       }
     }
@@ -232,7 +246,7 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
           const image = await resizeAvatar(file)
           const active = await access()
           const user = await request('/auth/v1/user','PUT',{data:{sync_avatar:image}},active.access_token)
-          if (session === active) session = {...active,user}
+          if (session === active) setSession({...active,user})
           draw(copy.saved)
         })
       }
@@ -240,7 +254,7 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
       action(8,() => run(async () => { await sync(read,apply); draw(t[10]) }))
       action(5,() => {
         const token = session.access_token
-        session = null
+        setSession(null)
         draw()
         void request('/auth/v1/logout?scope=local','POST',undefined,token).catch(() => {})
       })
@@ -301,11 +315,11 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
         void run(async () => {
           password.value = ''
           if (!signup && username.includes('@')) {
-            session = await request('/auth/v1/token?grant_type=password','POST',{email:username,password:value})
+            setSession(await request('/auth/v1/token?grant_type=password','POST',{email:username,password:value}))
           } else {
             if (!/^[A-Za-z0-9_]{3,24}$/.test(username) || new TextEncoder().encode(value).length > 72) throw Error('invalid')
             try {
-              session = await request('/functions/v1/sync-username','POST',{username,password:value,signup})
+              setSession(await request('/functions/v1/sync-username','POST',{username,password:value,signup}))
             } catch (error) {
               if (error.message === '409') throw Error('username_taken')
               if (error.message === '401' || error.message === '422') throw Error('invalid')

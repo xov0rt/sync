@@ -47,6 +47,7 @@ $('yourLikes').onclick = () => select('fav')
 function renderAndroidHome() {
   $('androidHome').hidden = view !== 'home'
   $('androidHomeTab').setAttribute('aria-pressed', String(view === 'home'))
+  $('themeTab').setAttribute('aria-pressed',String(view === 'themes'))
   $('homeTab').setAttribute('aria-pressed', String(view !== 'home' && view !== 'themes'))
   updateAndroidPlayer()
   if (view !== 'home') return
