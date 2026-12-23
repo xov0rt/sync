@@ -14,6 +14,7 @@ export interface ThemeDef {
   cursor: string
   /** Fensterhintergrund des Themes (Bild in public/) */
   background?: string
+  backgroundVideo?: string
   dark: Vars
   light: Vars
 }
@@ -35,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   smoothScroll: true,
   snow: true,
   snowDrifts: true,
+  sakuraPetals: true,
   lowRam: false,
   ramBlur: true,
   ramCoverBg: true,
@@ -233,10 +235,34 @@ export const THEMES: Record<ThemeId, ThemeDef> = {
     cursor: '/cursors/bw',
     background: '/winter.jpg',
     ...monochrome
+  },
+  sakura: {
+    id: 'sakura',
+    group: 'special',
+    label: 'sakura',
+    description: 'Kirschblüten bei Nacht',
+    cursor: '/cursors/default',
+    background: '/sakura.jpg',
+    backgroundVideo: '/sakura.mp4?v=2',
+    dark: {
+      ...monochrome.dark,
+      bg: '#100c12', panel: '#160f18', panel2: '#1e1420',
+      hover: '#2b1c2a', 'hover-strong': '#422637', 'on-accent': '#2d1220',
+      primary: '#d974a0', accent: '#efa4c7', accent2: '#f5bbd5',
+      'primary-rgb': '217 116 160', 'accent-rgb': '239 164 199',
+      'bar-a': '#1d1320', 'bar-b': '#110d14', 'hero-end': '#382037'
+    },
+    light: {
+      ...monochrome.light,
+      panel: '#fff8fc', panel2: '#fff2f8', hover: '#f9e4ef',
+      'hover-strong': '#f3cada', primary: '#a63b6b', accent: '#a63b6b', accent2: '#94315d',
+      'primary-rgb': '166 59 107', 'accent-rgb': '166 59 107',
+      'bar-a': '#fff8fc', 'bar-b': '#f8e9f1', 'hero-end': '#f0cade'
+    }
   }
 }
 
-export const THEME_LIST: ThemeDef[] = [THEMES.default, THEMES.bw, THEMES.slopify, THEMES.winter]
+export const THEME_LIST: ThemeDef[] = [THEMES.default, THEMES.bw, THEMES.slopify, THEMES.winter, THEMES.sakura]
 export const COLOR_THEMES = THEME_LIST.filter((t) => t.group === 'color')
 export const SPECIAL_THEMES = THEME_LIST.filter((t) => t.group === 'special')
 

@@ -29,6 +29,7 @@ interface PendingFade {
   from: number
   to: number
   seconds: number
+  outgoingEndsAt?: number
 }
 
 interface QueuedTrack extends TrackRef {
@@ -45,10 +46,28 @@ interface Preload {
 }
 
 /** Index des nächsten Titels, null = Ende der Liste (ohne Wiederholung). */
-function pickNext(cur: number, len: number, shuffle: boolean, repeat: RepeatMode, auto: boolean): number | null {
+type ShuffleMode = 'off' | 'random' | 'smart'
+function pickNext(cur: number, tracks: Playlist['tracks'], shuffle: ShuffleMode, repeat: RepeatMode, auto: boolean, heard: Set<string>): number | null {
+  const len = tracks.length
   if (len === 0) return null
   if (auto && repeat === 'one') return cur
-  if (shuffle && len > 1) {
+  if (shuffle === 'smart' && len > 1) {
+    const current = tracks[cur]
+    if (current) heard.add(current.url)
+    const candidates = tracks.map((_, i) => i).filter(i => tracks[i].url !== current?.url)
+    if (!candidates.length) return cur
+    let fresh = candidates.filter(i => !heard.has(tracks[i].url))
+    if (!fresh.length) {
+      heard.clear()
+      if (current) heard.add(current.url)
+      fresh = candidates
+    }
+    const artist = current?.artist?.trim().toLowerCase()
+    const varied = fresh.filter(i => tracks[i].artist?.trim().toLowerCase() !== artist)
+    const pool = varied.length ? varied : fresh
+    return pool[Math.floor(Math.random() * pool.length)]
+  }
+  if (shuffle === 'random' && len > 1) {
     let n = cur
     while (n === cur) n = Math.floor(Math.random() * len)
     return n
@@ -97,7 +116,9 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
   const [duration, setDuration] = useState(0)
-  const [shuffle, setShuffle] = useState(false)
+  const [shuffle, setShuffle] = useState<ShuffleMode>('off')
+  const heard = useRef(new Set<string>())
+  const heardList = useRef('')
   const [repeat, setRepeat] = useState<RepeatMode>('off')
   const [lastPlayed, setLastPlayed] = useState<TrackRef | null>(null)
   const [queue, setQueue] = useState<QueuedTrack[]>([])
@@ -162,7 +183,11 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     }
     const p = pendingFade.current
     pendingFade.current = null
-    if (p) crossfadeTo(p.from, p.to, p.seconds)
+    if (!p) return
+    const seconds = p.outgoingEndsAt === undefined
+      ? p.seconds
+      : Math.max(0.05, Math.min(p.seconds, (p.outgoingEndsAt - performance.now()) / 1000))
+    crossfadeTo(p.from, p.to, seconds)
   }
 
   /** Wartender Crossfade wird abgebrochen: der alte Titel stoppt. */
@@ -213,7 +238,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     const queued = nextQueued()
     const plId = queued?.plId ?? current.plId
     const list = playlists.find((p) => p.id === plId)?.tracks ?? []
-    const idx = queued?.idx ?? pickNext(current.idx, list.length, shuffle, repeat, true)
+    const idx = queued?.idx ?? pickNext(current.idx, list, shuffle, repeat, true, heard.current)
     if (idx === null) return
     const track = list[idx]
     const deckIdx = 1 - active.current
@@ -255,7 +280,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
   }
 
   /** Startet den vorgeladenen Titel sofort und überblendet. */
-  const startPreloaded = (): void => {
+  const startPreloaded = (remainingMs: number): void => {
     const pl = preload.current
     if (!pl) return
     preload.current = null
@@ -276,8 +301,13 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     deck.gain = 0
     deck.manualStart = false
     applyVolume(pl.deck)
+    loadStartedAt.current = performance.now()
+    pendingFade.current = {
+      from: prev, to: pl.deck, seconds: live.current.crossfade,
+      outgoingEndsAt: loadStartedAt.current + remainingMs
+    }
+    pendingTimer.current = window.setTimeout(startPendingFade, Math.max(50, remainingMs))
     deck.widget.play()
-    crossfadeTo(prev, pl.deck, live.current.crossfade)
   }
 
   const startManual = (i: number): void => {
@@ -306,7 +336,12 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       setPlaying(true)
       const current = live.current.current
       const track = live.current.playlists.find((p) => p.id === current?.plId)?.tracks[current?.idx ?? -1]
-      if (current && track) setLastPlayed({ plId: current.plId, url: track.url })
+      if (current && track) {
+        if (heardList.current !== current.plId) heard.current.clear()
+        heardList.current = current.plId
+        heard.current.add(track.url)
+        setLastPlayed({ plId: current.plId, url: track.url })
+      }
       applyVolume(i) // Widgets setzen die Lautstärke gern zurück
       const p = pendingFade.current
       if (p && p.to === i) {
@@ -358,7 +393,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
         if (total > lead * 1.4 && e.currentPosition >= total - lead) {
           triggered.current = true
           if (fast) {
-            startPreloaded()
+            startPreloaded(total - e.currentPosition)
           } else {
             discardPreload()
             advanceRef.current(true, true)
@@ -371,7 +406,7 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
       // Bei Sets läuft das Widget selbst zum nächsten Titel weiter
       w.getSounds((list) =>
         w.getCurrentSoundIndex((idx) => {
-          if (list.length > 1 && idx < list.length - 1) return
+          if (i !== active.current || (list.length > 1 && idx < list.length - 1)) return
           advanceRef.current(true)
         })
       )
@@ -440,8 +475,8 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
         return
       }
       if (!current) return
-      const len = playlists.find((p) => p.id === current.plId)?.tracks.length ?? 0
-      const next = pickNext(current.idx, len, shuffle, repeat, auto)
+      const tracks = playlists.find((p) => p.id === current.plId)?.tracks ?? []
+      const next = pickNext(current.idx, tracks, shuffle, repeat, auto, heard.current)
       if (next === null) {
         if (auto && !early) setPlaying(false) // beim frühen Crossfade-Start läuft der Titel noch zu Ende
         return
@@ -522,7 +557,8 @@ export function usePlayer(playlists: Playlist[], volume: number, crossfade: numb
     },
     toggleShuffle: () => {
       discardPreload()
-      setShuffle((s) => !s)
+      heard.current.clear()
+      setShuffle((s) => s === 'off' ? 'random' : s === 'random' ? 'smart' : 'off')
     },
     cycleRepeat: () => {
       discardPreload()

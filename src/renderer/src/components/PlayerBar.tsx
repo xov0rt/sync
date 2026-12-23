@@ -8,7 +8,7 @@ import {
   Play,
   Repeat,
   Repeat1,
-  Shuffle,
+  Shuffle, Sparkles,
   SkipBack,
   SkipForward,
   Volume1,
@@ -31,7 +31,7 @@ interface Props {
   position: number
   duration: number
   volume: number
-  shuffle: boolean
+  shuffle: 'off' | 'random' | 'smart'
   repeat: RepeatMode
   onToggle: () => void
   onPrev: () => void
@@ -104,8 +104,9 @@ export default function PlayerBar(p: Props) {
 
       <div className="mid">
         <div className="btns">
-          <button className={`ctl${p.shuffle ? ' on' : ''}`} onClick={p.onShuffle} title={t('shuffle')} aria-pressed={p.shuffle}>
+          <button className={`ctl${p.shuffle !== 'off' ? ' on' : ''}`} onClick={p.onShuffle} title={p.shuffle === 'off' ? t('shuffle') : p.shuffle === 'random' ? t('shuffle') + ' → ' + t('smartShuffle') : t('smartShuffle')} aria-pressed={p.shuffle !== 'off'}>
             <Shuffle size={19} strokeWidth={1.75} />
+            {p.shuffle === 'smart' && <Sparkles className="shuffle-spark" size={12} fill="currentColor" />}
           </button>
           <button className="ctl prev" onClick={p.onPrev} title={t('previous')} aria-label={t('previous')}>
             <SkipBack size={21} strokeWidth={1.75} fill="currentColor" />

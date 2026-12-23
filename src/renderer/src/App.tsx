@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import AccountHub from './components/AccountHub'
+import { useMemo, useEffect, useRef, useState } from 'react'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
 import HomeView from './components/HomeView'
+import SakuraPetals from './components/SakuraPetals'
 import FullscreenView from './components/FullscreenView'
 import TrackBrowser from './components/TrackBrowser'
 import type { Track, TrackRef } from './types'
@@ -44,12 +46,29 @@ export default function App() {
   const lang = lib.settings.language
   const fx = effectiveEffects(lib.settings)
   const theme = THEMES[lib.settings.theme] ?? THEMES.default
-  const player = usePlayer(lib.playlists, lib.volume, fx.crossfade ? lib.settings.crossfade : 0)
+  const favorites = useMemo(() => {
+    const byUrl = new Map<string, Track>()
+    for (const p of lib.playlists) for (const t of p.tracks) byUrl.set(t.url, t)
+    const tracks = [...new Set(lib.likedUrls)].map((url) => byUrl.get(url) ??
+      { url, title: lib.analytics.tracks[url]?.title || url.split('?')[0].split('/').pop() || 'SoundCloud',
+        artist: lib.analytics.tracks[url]?.artist || '', thumb: '' })
+    return { id: 'favorites', name: translate(lang, 'favorites'), tracks }
+  }, [lib.playlists, lib.likedUrls, lang])
+  const playable = useMemo(() => [...lib.playlists, favorites], [lib.playlists, favorites])
+  const player = usePlayer(playable, lib.volume, fx.crossfade ? lib.settings.crossfade : 0)
   const bg = useBackground(fx.images)
   // Fensterhintergrund: ein eigenes Bild geht vor dem Hintergrund des Themes
   const customBg = fx.images ? bg.image : null
   const themeBg = fx.images ? (theme.background ?? null) : null
   const bgUrl = customBg ?? themeBg
+  const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const onChange = () => setReduceMotion(media.matches)
+    media.addEventListener("change", onChange)
+    return () => media.removeEventListener("change", onChange)
+  }, [])
+  const bgVideo = themeBg && !customBg && fx.animations && !reduceMotion ? theme.backgroundVideo : undefined
   const bgOpacity = customBg ? 1 - lib.settings.bgTransparency / 100 : 0.9
   const [viewId, setViewId] = useState('')
   const [page, setPage] = useState<Page>('home')
@@ -69,7 +88,7 @@ export default function App() {
   const [downloadNoticeLeaving, setDownloadNoticeLeaving] = useState(false)
   const [showChangelog, setShowChangelog] = useState(false)
 
-  const active = lib.playlists.find((p) => p.id === viewId) ?? lib.playlists[0]
+  const active = playable.find((p) => p.id === viewId) ?? lib.playlists[0]
   const cur = player.current
 
   const togglePlay = (): void => {
@@ -253,7 +272,7 @@ export default function App() {
   })
 
   const statsTrack = player.playing && player.lastPlayed?.plId === cur?.plId
-    ? lib.playlists.find((p) => p.id === cur?.plId)?.tracks[cur?.idx ?? -1]
+    ? playable.find((p) => p.id === cur?.plId)?.tracks[cur?.idx ?? -1]
     : undefined
   const confirmedTrack = statsTrack?.url === player.lastPlayed?.url ? statsTrack : undefined
   useListeningAnalytics(lib.ready, confirmedTrack?.url, confirmedTrack?.title, confirmedTrack?.artist, lib.recordListening)
@@ -296,7 +315,7 @@ export default function App() {
   }
 
   // Eigenes Cover des laufenden Titels geht vor dem SoundCloud-Cover
-  const curTrack = cur ? lib.playlists.find((p) => p.id === cur.plId)?.tracks[cur.idx] : undefined
+  const curTrack = cur ? playable.find((p) => p.id === cur.plId)?.tracks[cur.idx] : undefined
   const art = curTrack?.cover || player.now?.art
   const nowShown = player.now ? { ...player.now, art: art ?? '' } : null
   const playingHere = cur?.plId === active.id
@@ -492,7 +511,9 @@ export default function App() {
   return (
     <LangContext.Provider value={lang}>
     <div className={fullscreen ? "app app-fullscreen" : "app"}>
-      <div className="app-bg" style={bgUrl ? { backgroundImage: `url("${bgUrl}")`, opacity: bgOpacity } : undefined} />
+      <div className="app-bg" style={bgUrl ? { backgroundImage: `url("${bgUrl}")`, opacity: bgOpacity } : undefined}>
+        {bgVideo && <video className="app-bg-video" src={bgVideo} autoPlay loop muted playsInline aria-hidden="true" />}
+      </div>
       {fx.snow && theme.id === 'winter' && <div className="snow" />}
       {!fullscreen && <TitleBar
         page={page}
@@ -505,7 +526,7 @@ export default function App() {
           showBackdrop={fx.coverBg} onExit={() => void changeFullscreen(false)} />
       )}
       <div className="content" hidden={fullscreen}>
-        <Sidebar
+        <Sidebar favorites={favorites}
           playlists={lib.playlists}
           activeId={page === 'library' ? active.id : ''}
           onSelect={(id) => {
@@ -525,7 +546,7 @@ export default function App() {
           />
           <div className="main-tint" />
           {page === 'home' ? (
-            <HomeView playlists={lib.playlists} history={lib.recentTracks} analytics={lib.analytics} onSearch={() => setBrowser('search')}
+            <HomeView playlists={playable} history={lib.recentTracks} analytics={lib.analytics} onSearch={() => setBrowser('search')}
               onPlay={(id, index) => void player.playTrack(id, index)} onContext={openPlaylistMenu} onSelect={(id) => {
               setViewId(id)
               setPage('library')
@@ -534,8 +555,14 @@ export default function App() {
             <ThemesView settings={lib.settings} onChange={lib.updateSettings} />
           ) : page === 'help' ? (
             <HelpView />
+          ) : page === 'account' ? (
+            <AccountHub library={lib} lang={lang} onOpenPlaylist={(id) => {
+              setViewId(id)
+              setPage('library')
+            }} />
           ) : page === 'settings' ? (
             <SettingsView
+              onEditAccount={() => setPage('account')}
               settings={lib.settings}
               onChange={lib.updateSettings}
               onShowChangelog={() => setShowChangelog(true)}
@@ -548,7 +575,11 @@ export default function App() {
             key={active.id}
             playlist={active}
             likedUrls={lib.likedUrls}
-            onLike={lib.toggleLike}
+            onLike={(url) => {
+              const index = favorites.tracks.findIndex((t) => t.url === url)
+              if (index >= 0) player.onTrackRemoved(favorites.id, index)
+              lib.toggleLike(url)
+            }}
             onShare={shareTrack}
             onDownload={downloadTrack}
             onChoosePlaylist={choosePlaylist}
@@ -599,6 +630,7 @@ export default function App() {
       />
       <iframe ref={player.frameRefs[0]} className="sc-frame" title="SoundCloud-Audio A" allow="autoplay" />
       <iframe ref={player.frameRefs[1]} className="sc-frame" title="SoundCloud-Audio B" allow="autoplay" />
+      {theme.id === 'sakura' && lib.settings.sakuraPetals && fx.animations && <SakuraPetals />}
       {theme.id === 'winter' && <div className="frost" />}
       {fx.snow && theme.id === 'winter' && <div className="snow-front" />}
       {showChangelog && <ChangelogModal entry={LATEST} onClose={closeChangelog} />}

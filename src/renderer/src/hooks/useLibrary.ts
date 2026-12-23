@@ -1,3 +1,4 @@
+import type { Snapshot } from '../../../../docs/app/account.js'
 import { useEffect, useState } from 'react'
 import type { Library, ListeningAnalytics, ListeningTrack, Playlist, Settings, Track, TrackRef } from '../types'
 import { uid } from '../lib/util'
@@ -83,6 +84,27 @@ export function useLibrary() {
     toggleLike: (url: string) => update((l) => {
       const likes = l.likedUrls ?? []
       return { ...l, likedUrls: likes.includes(url) ? likes.filter((u) => u !== url) : [...likes, url] }
+    }),
+    mergeCloud: (cloud: Snapshot) => update(l => {
+      const playlists = [...l.playlists]
+      const songs = new Map(cloud.tracks.map(t => [t.url, {url:t.url,title:t.title,artist:t.artist,thumb:''}]))
+      for (const list of cloud.lists) {
+        const index = playlists.findIndex(p => p.id === list.id)
+        const existing = playlists[index]
+        const seen = new Set(existing?.tracks.map(t => t.url))
+        const tracks = list.urls.flatMap(url => !seen.has(url) && songs.has(url) ? [songs.get(url)!] : [])
+        if (!existing) playlists.push({id:list.id,name:list.name,tracks})
+        else if (tracks.length) playlists[index] = {...existing,tracks:[...existing.tracks,...tracks]}
+      }
+      const assigned = new Set(playlists.flatMap(p => p.tracks.map(t => t.url)))
+      const loose = [...songs.values()].filter(t => !assigned.has(t.url))
+      if (loose.length) {
+        const i = playlists.findIndex(p => p.id === 'sync-mobile-library')
+        if (i < 0) playlists.push({id:'sync-mobile-library',name:'sync mobile',tracks:loose})
+        else playlists[i] = {...playlists[i],tracks:[...playlists[i].tracks,...loose]}
+      }
+      const favorites = cloud.tracks.filter(t => t.favorite).map(t => t.url)
+      return {...l,playlists,likedUrls:[...new Set([...(l.likedUrls ?? []),...favorites])]}
     }),
     ready: lib !== null,
     playlists: lib?.playlists ?? [],

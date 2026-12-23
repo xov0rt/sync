@@ -13,7 +13,8 @@ const THEME_NAMES: Record<ThemeId, Key> = {
   default: 'themeDefault',
   bw: 'themeBw',
   slopify: 'themeSlopify',
-  winter: 'themeWinter'
+  winter: 'themeWinter',
+  sakura: 'themeSakura'
 }
 
 export default function ThemesView({ settings, onChange }: Props) {
@@ -51,18 +52,25 @@ export default function ThemesView({ settings, onChange }: Props) {
 
       <section className="set-card">
         <Head icon={Snowflake} title={t('themesSpecial')} hint={t('themesSpecialHint')} />
-        <div className="special-row">
-          <div className="theme-grid special-grid">{SPECIAL_THEMES.map(card)}</div>
-          <div className="winter-options">
-            <div className="special-opt">
-              <div className="theme-name">{t('snow')}</div>
-              <Switch on={settings.snow} label={t('snow')} onToggle={() => onChange({ snow: !settings.snow })} />
-            </div>
-            <div className="special-opt">
-              <div className="theme-name">{t('snowDrifts')}</div>
-              <Switch on={settings.snowDrifts} label={t('snowDrifts')} onToggle={() => onChange({ snowDrifts: !settings.snowDrifts })} />
-            </div>
-          </div>
+        <div className="special-themes">
+          {SPECIAL_THEMES.map((theme) => {
+            const effects = theme.id === 'winter' ? ['snow', 'snowDrifts'] as const
+              : theme.id === 'sakura' ? ['sakuraPetals'] as const : []
+            return (
+              <div className="special-row" key={theme.id} role="group" aria-label={t(THEME_NAMES[theme.id])}>
+                <div className="theme-grid special-grid">{card(theme)}</div>
+                <div className="special-options">
+                  {effects.map((effect) => (
+                    <div className="special-opt" key={effect}>
+                      <div className="theme-name">{t(effect)}</div>
+                      <Switch on={settings[effect]} label={t(effect)}
+                        onToggle={() => onChange({ [effect]: !settings[effect] })} />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })}
         </div>
       </section>
 

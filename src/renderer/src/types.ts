@@ -24,7 +24,7 @@ export interface Playlist {
   tracks: Track[]
 }
 
-export type ThemeId = 'default' | 'bw' | 'slopify' | 'winter'
+export type ThemeId = 'default' | 'bw' | 'slopify' | 'winter' | 'sakura'
 export type ThemeMode = 'dark' | 'light'
 
 export type Language = 'de' | 'en' | 'zh' | 'ru' | 'fr'
@@ -54,6 +54,7 @@ export interface Settings {
   snow: boolean
   /** Kleine Schneehaufen auf der Player-Leiste im Winter-Theme */
   snowDrifts: boolean
+  sakuraPetals: boolean
   /** Lower RAM Usage: schaltet alles Speicherhungrige auf einmal aus */
   lowRam: boolean
   /** Einzelne speicherintensive Funktionen (true = an, wirkt nur wenn lowRam aus ist) */

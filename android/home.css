@@ -1,0 +1,22 @@
+header{display:none}
+body{background:#08080b}
+#profile{justify-content:flex-start;max-width:100%;margin:12px 0 30px}
+#profile img{width:48px;height:48px;border-radius:50%;border:var(--border)}
+#yourLikes{width:100%;justify-content:flex-start;gap:14px;padding:20px;border-radius:24px;border:var(--border);background:linear-gradient(125deg,#a855f733,#ffffff09)}
+#yourLikes span{color:#ff638c;font-size:25px}
+#yourLikes strong{font-size:23px}
+#yourLikes small{margin-left:auto}
+#androidHome h2{margin:28px 0 12px}
+#playlistTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#playlistTiles button{display:grid;justify-items:stretch;text-align:left;min-width:0;gap:6px}
+#playlistTiles img,#playlistTiles .tile-icon{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1;border-radius:16px;background:linear-gradient(140deg,#8053bc55,#111019);border:var(--border);color:var(--accent);font-size:28px}
+#playlistTiles strong{font-size:13px}
+#playlistTiles .no-playlists{grid-column:1/-1;text-align:left;padding:14px;color:var(--accent)}
+.android-news{padding:18px;border:var(--border);border-radius:20px;background:#14121ccc}
+.android-news p{font-size:14px;margin:6px 0 0}
+#mini{display:flex;align-items:center;gap:6px;padding:6px;margin-bottom:8px;background:#191624;border:var(--border);border-radius:22px}
+#miniToggle{border-radius:50%;background:var(--accent);color:#110921}
+#miniDetails{flex:1;justify-content:start;text-align:left;padding:0 10px;display:block}
+#miniDetails strong,#miniDetails small{overflow:hidden;text-overflow:ellipsis}
+body{padding-bottom:calc(165px + env(safe-area-inset-bottom))}
+#androidExtras{display:flex;gap:12px;justify-content:space-between}

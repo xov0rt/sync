@@ -17,6 +17,31 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": "beta-13",
+    "version": "b.0-sync-13",
+    "date": "2026-12-23",
+    "title": {
+      "de": "Konten, Favoriten und Sakura",
+      "en": "Accounts, Favorites and Sakura"
+    },
+    "items": {
+      "de": [
+        "**sync-Konten** mit Nutzername und Passwort oder Discord. Profilbilder, Profil-Badges und manueller Abgleich von Playlists und Favoriten.",
+        "**Favoriten und Smart Shuffle** in der Bibliothek.",
+        "**Sakura** mit animiertem Hintergrund und eigenen Optionen für Sakura und Winter.",
+        "**Crossfade** reagiert zuverlässiger auf den Beginn des nächsten Titels.",
+        "**Mobil** mit aktualisierter iOS-Web-App und neuer Android-Startseite."
+      ],
+      "en": [
+        "**sync accounts** with username and password or Discord. Profile pictures, profile badges and manual playlist and favorites merge.",
+        "**Favorites and Smart Shuffle** in the library.",
+        "**Sakura** with animated wallpaper and separate Sakura and Winter settings.",
+        "**Crossfade** better follows the start of the incoming track.",
+        "**Mobile** with an updated iOS web app and a redesigned Android home screen."
+      ]
+    }
+  },
+  {
     "id": "beta-12",
     "version": "b.0-sync-12",
     "date": "2026-12-22",

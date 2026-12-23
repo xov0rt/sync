@@ -4,6 +4,8 @@ import type { Language } from '../types'
 export type Lang = Language
 
 const de = {
+  themeSakura: "sakura",
+  sakuraPetals: "Kirschblüten",
   analyticsUsage: "Nutzungszeit",
   analyticsTopTrack: "Meistgehörter Titel",
   analyticsMusic: "Minuten Musik gehört",
@@ -58,6 +60,9 @@ const de = {
   removeTrack: "Aus Playlist entfernen",
   nothingPlaying: "Irgendwie ist es hier ganz schön still...",
   pickTrack: "Wähle einen Titel aus",
+  favorites: "Favoriten",
+  emptyFavorites: "Markiere einen Song mit dem Herz.",
+  smartShuffle: "Smart Shuffle",
   shuffle: "Zufallswiedergabe",
   previous: "Zurück",
   next: "Weiter",
@@ -185,6 +190,8 @@ const de = {
 export type Key = keyof typeof de
 
 const en: Record<Key, string> = {
+  themeSakura: "sakura",
+  sakuraPetals: "Falling petals",
   analyticsUsage: "Usage time",
   analyticsTopTrack: "Most-played track",
   analyticsMusic: "Minutes listened",
@@ -239,6 +246,9 @@ const en: Record<Key, string> = {
   removeTrack: "Remove from playlist",
   nothingPlaying: "It is kind of quiet in here...",
   pickTrack: "Pick a track",
+  favorites: "Favorites",
+  emptyFavorites: "Tap the heart on a track to save it here.",
+  smartShuffle: "Smart Shuffle",
   shuffle: "Shuffle",
   previous: "Previous",
   next: "Next",
@@ -364,6 +374,8 @@ const en: Record<Key, string> = {
 }
 
 const zh: Record<Key, string> = {
+  themeSakura: "sakura",
+  sakuraPetals: "飘落花瓣",
   analyticsUsage: "使用时长",
   analyticsTopTrack: "最常听的曲目",
   analyticsMusic: "听歌分钟数",
@@ -418,6 +430,9 @@ const zh: Record<Key, string> = {
   removeTrack: "从播放列表中移除",
   nothingPlaying: "这里怎么这么安静…",
   pickTrack: "选择一首曲目",
+  favorites: "收藏",
+  emptyFavorites: "点击爱心即可收藏歌曲。",
+  smartShuffle: "Smart Shuffle",
   shuffle: "随机播放",
   previous: "上一首",
   next: "下一首",
@@ -543,6 +558,8 @@ const zh: Record<Key, string> = {
 }
 
 const ru: Record<Key, string> = {
+  themeSakura: "sakura",
+  sakuraPetals: "Падающие лепестки",
   analyticsUsage: "Время использования",
   analyticsTopTrack: "Самый прослушиваемый трек",
   analyticsMusic: "Минут прослушивания",
@@ -597,6 +614,9 @@ const ru: Record<Key, string> = {
   removeTrack: "Удалить из плейлиста",
   nothingPlaying: "Как-то здесь тихо...",
   pickTrack: "Выберите трек",
+  favorites: "Избранное",
+  emptyFavorites: "Нажмите на сердечко, чтобы добавить трек.",
+  smartShuffle: "Smart Shuffle",
   shuffle: "Перемешать",
   previous: "Назад",
   next: "Далее",
@@ -722,6 +742,8 @@ const ru: Record<Key, string> = {
 }
 
 const fr: Record<Key, string> = {
+  themeSakura: "sakura",
+  sakuraPetals: "Pétales tombants",
   analyticsUsage: "Temps d’utilisation",
   analyticsTopTrack: "Titre le plus écouté",
   analyticsMusic: "Minutes d’écoute",
@@ -776,6 +798,9 @@ const fr: Record<Key, string> = {
   removeTrack: "Retirer de la playlist",
   nothingPlaying: "C'est bien calme par ici...",
   pickTrack: "Choisissez un titre",
+  favorites: "Favoris",
+  emptyFavorites: "Cliquez sur le cœur pour ajouter un titre.",
+  smartShuffle: "Smart Shuffle",
   shuffle: "Lecture aléatoire",
   previous: "Précédent",
   next: "Suivant",

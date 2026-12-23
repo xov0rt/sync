@@ -1,3 +1,4 @@
+import { currentProfile } from '../../../../docs/app/account.js'
 import { useEffect, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
@@ -5,7 +6,7 @@ import { CircleHelp, House, Library, Copy, ChevronsDown, Minus, Palette, Setting
 import { useT } from '../lib/i18n'
 import { APP_VERSION } from '../lib/changelog'
 
-export type Page = 'home' | 'library' | 'settings' | 'help' | 'themes'
+export type Page = 'home' | 'library' | 'settings' | 'help' | 'themes' | 'account'
 
 const displayOrder = ['user', 'time', 'date'] as const
 
@@ -50,6 +51,12 @@ interface Props {
  */
 export default function TitleBar({ page, onSelectPage, minimizeToTray, onRequestClose }: Props) {
   const t = useT()
+  const [profile, setProfile] = useState(currentProfile)
+  useEffect(() => {
+    const update = () => setProfile(currentProfile())
+    window.addEventListener('sync-profile',update)
+    return () => window.removeEventListener('sync-profile',update)
+  },[])
   const [maximized, setMaximized] = useState(false)
   const [user, setUser] = useState('user')
 
@@ -97,6 +104,11 @@ export default function TitleBar({ page, onSelectPage, minimizeToTray, onRequest
       ))}
       <TitleInfo user={user} />
       <div className="wc">
+        <button className="tb-account" onClick={() => onSelectPage('account')} aria-label="sync account">
+          {profile?.avatar ? <img src={profile.avatar} alt="" referrerPolicy="no-referrer" /> :
+            <span className="tb-account-initial" aria-hidden="true">{profile?.name?.slice(0,1).toUpperCase() || '○'}</span>}
+          <span className="tb-account-name">{profile?.name || 'Account'}</span>
+        </button>
         {minimizeToTray && (
           <button className="wc-btn" onClick={() => void win.hide()} title={t('tray')} aria-label={t('tray')}>
             <ChevronsDown size={16} strokeWidth={1.75} />

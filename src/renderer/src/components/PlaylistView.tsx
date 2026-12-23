@@ -93,6 +93,7 @@ export default function PlaylistView({
     if (added > 0) onImported(added)
   }
 
+  const favorites = playlist.id === 'favorites'
   const preview = url.trim().split(/[\s,;]+/, 1)[0]
   const source = preview ? platform(preview) : ''
   const isPlayingHere = playing && currentIndex !== null
@@ -101,7 +102,7 @@ export default function PlaylistView({
     <div className="main-scroll">
       <div className="hero">
         <div className="hero-ic">
-          {playlist.cover ? <img src={playlist.cover} alt="" /> : <Music size={72} strokeWidth={1.25} />}
+          {favorites ? <Heart className="like-heart" size={64} fill="currentColor" /> : playlist.cover ? <img src={playlist.cover} alt="" /> : <Music size={72} strokeWidth={1.25} />}
         </div>
         <div className="hero-text">
           <div className="kicker">{tr('playlistKicker')}</div>
@@ -116,13 +117,14 @@ export default function PlaylistView({
 
       <div className="addrow">
         <button
-          className="play-big"
+          className="play-big" disabled={!playlist.tracks.length}
           onClick={onPlayAll}
           aria-label={isPlayingHere ? tr('pause') : tr('play')}
           title={isPlayingHere ? tr('pause') : tr('play')}
         >
           {isPlayingHere ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
         </button>
+        {!favorites && <>
         <div className="url-wrap">
           <Link className="url-ic" size={18} strokeWidth={1.75} />
           <SourceTag name={source} />
@@ -141,6 +143,7 @@ export default function PlaylistView({
           <Plus size={16} strokeWidth={2} />
           <span>{tr('add')}</span>
         </button>
+        </>}
         {(importProgress || status) && <span className="status" role="status">{importProgress || status}</span>}
       </div>
 
@@ -166,7 +169,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
 
   return (
     <div className="tracks">
-      {playlist.tracks.length === 0 && <div className="empty">{tr('emptyPlaylist')}</div>}
+      {playlist.tracks.length === 0 && <div className="empty">{tr(playlist.id === 'favorites' ? 'emptyFavorites' : 'emptyPlaylist')}</div>}
       {playlist.tracks.map((track, i) => {
         const liked = likes.has(track.url)
         const { name, kind, canDownload } = tags[i]
@@ -187,7 +190,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
             </div>
             <div
               className="cover-wrap"
-              title={tr('ctxChangeCover')}
+              title={playlist.id === 'favorites' ? undefined : tr('ctxChangeCover')}
               onContextMenu={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -224,6 +227,9 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
                 </button>
                 <span className="kind-tag">{kind}</span>
                 <SourceTag name={name} />
+                {liked && playlist.id !== 'favorites' && (
+                  <span className="source-tag like-heart" title={tr('favorites')}><Heart size={10} fill="currentColor" /></span>
+                )}
               </div>
             </div>
             <div className="track-actions" onClick={(e) => e.stopPropagation()}>
@@ -247,7 +253,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
                   <Download size={12} strokeWidth={1.5} absoluteStrokeWidth aria-hidden="true" />
                 </button>
               )}
-              <button
+              {playlist.id !== 'favorites' && <button
                 className="icon-btn row-del"
                 title={tr('removeTrack')}
                 aria-label={tr('removeTrack')}
@@ -257,7 +263,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
                 }}
               >
                 <X size={16} strokeWidth={1.75} />
-              </button>
+              </button>}
             </div>
           </div>
         )

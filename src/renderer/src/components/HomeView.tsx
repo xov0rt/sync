@@ -32,7 +32,7 @@ export default function HomeView({ playlists, history, analytics, onSearch, onPl
   const formatMinutes = (n: number) => new Intl.NumberFormat(lang, { style: 'unit', unit: 'minute', unitDisplay: 'short' }).format(n)
   const usage = hours ? new Intl.NumberFormat(lang, { style: 'unit', unit: 'hour', unitDisplay: 'short' }).format(hours) + ' ' + formatMinutes(minutes) : formatMinutes(minutes)
   const recent = useMemo(
-    () => [...playlists].sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0)),
+    () => playlists.filter((p) => p.id !== 'favorites').sort((a, b) => (b.modifiedAt ?? 0) - (a.modifiedAt ?? 0)),
     [playlists]
   )
   const listened = useMemo(() => history.flatMap((entry) => {

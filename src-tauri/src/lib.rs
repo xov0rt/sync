@@ -193,12 +193,53 @@ fn is_allowed_url(url: &str) -> bool {
     .any(|prefix| url.starts_with(prefix))
 }
 
+/// Browser OAuth for the desktop client. Bind before opening the browser.
+#[tauri::command]
+async fn discord_login(challenge: String, app: tauri::AppHandle) -> Result<String, String> {
+    use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, time::{timeout, Duration}};
+    if challenge.len() != 43 || !challenge.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
+        return Err("Invalid PKCE challenge".into());
+    }
+    let listener = TcpListener::bind("127.0.0.1:43692").await.map_err(|e| e.to_string())?;
+    let url = format!("https://josnlktdcwciilevtced.supabase.co/auth/v1/authorize?provider=discord&redirect_to=http%3A%2F%2F127.0.0.1%3A43692%2Fcallback&code_challenge={challenge}&code_challenge_method=s256");
+    let app_handle = app.clone();
+    launch_browser(url, app)?;
+    timeout(Duration::from_secs(180), async {
+        loop {
+            let (mut client, _) = listener.accept().await.map_err(|e| e.to_string())?;
+            let mut buf = [0; 4096];
+            let mut n = 0;
+            while n < buf.len() && !buf[..n].windows(4).any(|s| s == b"\r\n\r\n") {
+                match timeout(Duration::from_secs(2), client.read(&mut buf[n..])).await {
+                    Ok(Ok(size)) if size > 0 => n += size,
+                    _ => break,
+                }
+            }
+            let request = String::from_utf8_lossy(&buf[..n]);
+            if !request.lines().any(|h| h.eq_ignore_ascii_case("Host: 127.0.0.1:43692")) { continue; }
+            let Some(path) = request.split_whitespace().nth(1).filter(|p| p.starts_with("/callback?")) else { continue };
+            let Ok(uri) = reqwest::Url::parse(&format!("http://127.0.0.1:43692{path}")) else { continue };
+            let code = uri.query_pairs().find(|(k,_)| k == "code").map(|(_,v)| v.into_owned());
+            let _ = client.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n<title>sync</title><body style='background:#090810;color:white;text-align:center;padding:15vh;font:20px system-ui'>Return to sync to check your sign-in.</body>").await;
+            if let Some(win) = app_handle.get_webview_window("main") {
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+            }
+            return code.ok_or_else(|| "Discord login cancelled".to_string());
+        }
+    }).await.map_err(|_| "Discord login expired".to_string())?
+}
+
 /// Öffnet einen (erlaubten) Link im Standard-Browser.
 #[tauri::command]
 fn open_url(url: String, app: tauri::AppHandle) -> Result<(), String> {
     if !is_allowed_url(&url) {
         return Err("Link nicht erlaubt".into());
     }
+    launch_browser(url, app)
+}
+
+fn launch_browser(url: String, app: tauri::AppHandle) -> Result<(), String> {
     #[cfg(not(target_os = "windows"))]
     let _ = app;
     #[cfg(target_os = "windows")]
@@ -451,6 +492,7 @@ pub fn run() {
             save_background,
             quit_app,
             open_url,
+            discord_login,
             resource_usage,
             get_username,
             set_tray_labels,

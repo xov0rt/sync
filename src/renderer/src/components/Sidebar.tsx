@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react'
-import { Library, Music, Plus, Trash2 } from 'lucide-react'
+import { Heart, Library, Music, Plus, Trash2 } from 'lucide-react'
 import type { Playlist } from '../types'
 import { useT } from '../lib/i18n'
 
 interface Props {
+  favorites: Playlist
   playlists: Playlist[]
   activeId: string
   onSelect: (id: string) => void
@@ -16,7 +17,7 @@ interface Props {
   onEmptyContext: (x: number, y: number) => void
 }
 
-export default function Sidebar({ playlists, activeId, onSelect, onAdd, onRename, onRemove, onContext, onEmptyContext }: Props) {
+export default function Sidebar({ favorites, playlists, activeId, onSelect, onAdd, onRename, onRemove, onContext, onEmptyContext }: Props) {
   const t = useT()
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -73,6 +74,13 @@ export default function Sidebar({ playlists, activeId, onSelect, onAdd, onRename
       </div>
 
       <nav className="pl-list">
+        <button className={activeId === favorites.id ? 'pl active' : 'pl'} onClick={() => onSelect(favorites.id)}>
+          <span className="pl-ic"><Heart className="like-heart" size={18} fill="currentColor" /></span>
+          <span className="pl-text">
+            <span className="pl-name">{favorites.name}</span>
+            <span className="pl-count">{t(favorites.tracks.length === 1 ? 'tracksOne' : 'tracksMany', { n: favorites.tracks.length })}</span>
+          </span>
+        </button>
         {playlists.map((p) => (
           <div
             key={p.id}

@@ -12,3 +12,20 @@
 .sync-account button.discord-login:first-of-type{background:#5865f2;color:#fff;box-shadow:0 4px 16px #5865f242;font-weight:600}
 .sync-account .account-profile{display:flex;align-items:center;gap:12px}
 .account-profile img{width:44px;height:44px;border-radius:50%}
+
+.sync-account .password-warning[hidden]{display:none}
+.sync-account .password-warning{padding:14px;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.password-warning p{margin:0 0 12px;font-size:14px;line-height:1.55}
+.password-warning div{display:flex;flex-wrap:wrap;gap:8px}
+.sync-account .password-warning button{flex:1 1 140px;width:auto;background:var(--hover,#ffffff16);color:inherit}
+.sync-account .password-warning button:last-child{background:var(--accent);color:var(--on-accent,#140c23)}
+
+.sync-account .account-profile-details{display:grid;justify-items:start;gap:6px;min-width:0}
+.sync-account .account-profile-details strong{color:inherit;font-size:17px}
+.account-badge{--badge:#85ddff;display:inline-block;padding:3px 8px;border:1px solid color-mix(in srgb,var(--badge) 55%,transparent);border-radius:8px;color:var(--badge);background:color-mix(in srgb,var(--badge) 13%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--badge) 33%,transparent);text-shadow:0 0 7px var(--badge);font-size:10px;font-weight:800;letter-spacing:.08em}
+.account-badge[data-badge="DEV"]{--badge:#9af7c8}
+.account-badge[data-badge="OWNER"]{--badge:#ff667e}
+.account-badge[data-badge="VIP"]{--badge:#ffdc87}
+
+.account-badges{display:flex;flex-wrap:wrap;gap:7px}
+.account-badge[data-badge="sync"]{--badge:#c199ff}

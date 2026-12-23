@@ -35,6 +35,30 @@ export function mergeLibrary(...sources) {
 }
 
 let session
+const profileEvent = 'sync-profile'
+export function currentProfile() {
+  if (!session) return null
+  const meta = session.user.user_metadata || {}
+  const name = session.user.app_metadata?.sync_username || meta.global_name || meta.full_name ||
+    meta.preferred_username || meta.username || session.user.email
+  const avatar = typeof meta.sync_avatar === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{1,65536}$/.test(meta.sync_avatar)
+    ? meta.sync_avatar
+    : typeof meta.avatar_url === 'string' && /^https:\/\/cdn\.discordapp\.com\/(avatars|embed\/avatars)\//.test(meta.avatar_url)
+      ? meta.avatar_url : ''
+  const badge = session.user.app_metadata?.sync_badge
+  return {name, avatar, badge: ['DEV','OWNER','VIP'].includes(badge) ? badge : 'BETA'}
+}
+async function resizeAvatar(file) {
+  if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw Error('image')
+  const bitmap = await createImageBitmap(file)
+  try {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const size = Math.min(bitmap.width, bitmap.height)
+    canvas.getContext('2d').drawImage(bitmap,(bitmap.width-size)/2,(bitmap.height-size)/2,size,size,0,0,128,128)
+    return canvas.toDataURL('image/jpeg',.84)
+  } finally { bitmap.close() }
+}
 const verifierKey = 'sync.discord.pkce'
 const loginText = {
   de: ['Mit Discord anmelden', 'Discord-Anmeldung noch nicht freigeschaltet.', 'Anmeldung abgebrochen oder abgelaufen. Bitte erneut versuchen.'],
@@ -121,7 +145,19 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
   const login = loginText[lang] || loginText.en
   const t = strings[lang] || strings.en
   let signup = false
+  const copy = lang === 'de' ? {
+    avatar:'Profilbild auswählen', username:'Nutzername (3–24 Buchstaben, Ziffern oder _)',
+    weak:'Dieses Passwort erfüllt die Empfehlung nicht. Empfohlen sind 15 Zeichen, Groß- und Kleinbuchstaben, eine Zahl und ein Sonderzeichen. Trotzdem verwenden?',
+    taken:'Dieser Nutzername ist bereits vergeben.', invalid:'Nutzername oder Passwort ist ungültig.',
+    saved:'Profilbild gespeichert.'
+  } : {
+    avatar:'Choose profile picture', username:'Username (3–24 letters, numbers or _)',
+    weak:'This password misses the recommendation: 15 characters, upper and lower case, a number and a symbol. Use it anyway?',
+    taken:'This username is already taken.', invalid:'Invalid username or password.',
+    saved:'Profile picture saved.'
+  }
   function draw(info = '') {
+    window.dispatchEvent(new Event(profileEvent))
     root.replaceChildren()
     const add = (parent,tag,text) => {
       const node = document.createElement(tag)
@@ -164,20 +200,50 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
       try { await fn() }
       catch (err) {
         if (err.message === '401') session = null
-        draw(t[err.message === '409' ? 12 : 11])
+        draw(err.message === 'username_taken' ? copy.taken : err.message === 'invalid' ? copy.invalid : t[err.message === '409' ? 12 : 11])
       }
     }
     form.onsubmit = e => e.preventDefault()
     if (session) {
-      const meta = session.user.user_metadata || {}
-      const profile = add(form,'span',meta.global_name || meta.full_name || meta.preferred_username || meta.username || session.user.email)
+      const identity = currentProfile()
+      const profile = add(form,'div','')
+      const details = add(profile,'div','')
+      details.className = 'account-profile-details'
+      add(details,'strong',identity.name)
+      const badges = add(details,'div','')
+      badges.className = 'account-badges'
+      const badge = add(badges,'span',identity.badge)
+      badge.className = 'account-badge'
+      badge.dataset.badge = identity.badge
+      if (identity.badge === 'OWNER') {
+        const brand = add(badges,'span','sync')
+        brand.className = 'account-badge'
+        brand.dataset.badge = 'sync'
+      }
       profile.className = 'account-profile'
-      if (/^https:\/\/cdn\.discordapp\.com\/(avatars|embed\/avatars)\//.test(meta.avatar_url)) {
+      if (identity.avatar) {
         const image = new Image()
         image.alt = ''
         image.referrerPolicy = 'no-referrer'
-        image.src = meta.avatar_url
+        image.src = identity.avatar
         profile.prepend(image)
+      }
+      const avatar = add(form,'input','')
+      avatar.type = 'file'
+      avatar.hidden = true
+      avatar.accept = 'image/jpeg,image/png,image/webp'
+      action(0,() => avatar.click())
+      form.lastElementChild.textContent = copy.avatar
+      avatar.onchange = () => {
+        const file = avatar.files?.[0]
+        if (!file) return
+        void run(async () => {
+          const image = await resizeAvatar(file)
+          const active = await access()
+          const user = await request('/auth/v1/user','PUT',{data:{sync_avatar:image}},active.access_token)
+          if (session === active) session = {...active,user}
+          draw(copy.saved)
+        })
       }
       add(form,'small',t[9])
       action(8,() => run(async () => { await sync(read,apply); draw(t[10]) }))
@@ -200,23 +266,63 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
         }
       })
       add(form,'small',t[15])
-      const name = signup && field('text',13,'nickname')
-      if (name) { name.maxLength = 40; name.pattern = '.*\\S.*' }
-      const email = field('email',1,'username')
+      const name = field('text',13,'username')
+      if (signup) {
+        name.placeholder = copy.username
+        name.maxLength = 24
+        name.pattern = '[A-Za-z0-9_]{3,24}'
+      }
       const password = field('password',2,signup ? 'new-password' : 'current-password')
-      if (signup) { password.minLength = 10; password.placeholder += ' · '+t[14] }
+      if (signup) {
+        password.minLength = 6
+        password.maxLength = 72
+      }
       action(signup ? 4 : 3)
       action(signup ? 3 : 4,() => { signup = !signup; draw() })
+      const warning = add(form,'div','')
+      warning.className = 'password-warning'
+      warning.hidden = true
+      const explanation = add(warning,'p',copy.weak)
+      explanation.setAttribute('role','status')
+      const choices = add(warning,'div','')
+      const cancel = add(choices,'button',lang === 'de' ? 'Passwort ändern' : 'Edit password')
+      cancel.type = 'button'
+      const proceed = add(choices,'button',lang === 'de' ? 'Trotzdem verwenden' : 'Use anyway')
+      proceed.type = 'button'
+      const hideWarning = () => { warning.hidden = true }
+      form.addEventListener('input',hideWarning)
+      cancel.onclick = () => { hideWarning(); password.focus() }
       form.onsubmit = e => {
         e.preventDefault()
+        submit(false)
+      }
+      proceed.onclick = () => { if (!warning.hidden && form.reportValidity()) submit(true) }
+      function submit(accepted) {
+        const username = name.value.trim()
+        const value = password.value
+        if (signup && (value.length < 15 || !/[A-Z]/.test(value) || !/[a-z]/.test(value)
+          || !/[0-9]/.test(value) || !/[^a-zA-Z0-9]/.test(value)) && !accepted) {
+          warning.hidden = false
+          cancel.focus()
+          return
+        }
+        hideWarning()
         void run(async () => {
-          const body = {email:email.value.trim(),password:password.value}
           password.value = ''
-          if (signup) body.data = {username:name.value.trim()}
-          const result = await request(signup ? '/auth/v1/signup' : '/auth/v1/token?grant_type=password','POST',body)
-          if (result?.access_token) session = result
+          if (!signup && username.includes('@')) {
+            session = await request('/auth/v1/token?grant_type=password','POST',{email:username,password:value})
+          } else {
+            if (!/^[A-Za-z0-9_]{3,24}$/.test(username) || new TextEncoder().encode(value).length > 72) throw Error('invalid')
+            try {
+              session = await request('/functions/v1/sync-username','POST',{username,password:value,signup})
+            } catch (error) {
+              if (error.message === '409') throw Error('username_taken')
+              if (error.message === '401' || error.message === '422') throw Error('invalid')
+              throw error
+            }
+          }
           signup = false
-          draw(session ? '' : t[6])
+          draw()
         })
       }
     }

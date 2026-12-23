@@ -21,6 +21,7 @@ import ResourceMonitor from './ResourceMonitor'
 import type { Settings } from '../types'
 
 interface Props {
+  onEditAccount: () => void
   settings: Settings
   onChange: (patch: Partial<Settings>) => void
   onShowChangelog: () => void
@@ -49,6 +50,7 @@ const RAM_ITEMS: { field: RamField; name: Key; hint: Key }[] = [
 ]
 
 export default function SettingsView({
+  onEditAccount,
   settings,
   onChange,
   onShowChangelog,
@@ -63,6 +65,10 @@ export default function SettingsView({
   return (
     <div className="main-scroll settings">
       <h1 className="set-title">{t('settings')}</h1>
+      <section className="set-card settings-account-link">
+        <h2>Account</h2>
+        <button type="button" onClick={onEditAccount} aria-label="Edit account">Edit</button>
+      </section>
 
       <section className="set-card">
         <Head icon={Languages} title={t('language')} hint={t('languageHint')} />
