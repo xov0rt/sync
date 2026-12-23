@@ -45,8 +45,7 @@ export function currentProfile() {
     ? meta.sync_avatar
     : typeof meta.avatar_url === 'string' && /^https:\/\/cdn\.discordapp\.com\/(avatars|embed\/avatars)\//.test(meta.avatar_url)
       ? meta.avatar_url : ''
-  const badge = session.user.app_metadata?.sync_badge
-  return {name, avatar, badge: ['DEV','OWNER','VIP'].includes(badge) ? badge : 'BETA'}
+  return {name, avatar}
 }
 async function resizeAvatar(file) {
   if (!['image/png','image/jpeg','image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw Error('image')
@@ -210,16 +209,8 @@ export function accountPanel(root, lang, read, apply, desktop, failed = false) {
       const details = add(profile,'div','')
       details.className = 'account-profile-details'
       add(details,'strong',identity.name)
-      const badges = add(details,'div','')
-      badges.className = 'account-badges'
-      const badge = add(badges,'span',identity.badge)
+      const badge = add(details,'span','USER')
       badge.className = 'account-badge'
-      badge.dataset.badge = identity.badge
-      if (identity.badge === 'OWNER') {
-        const brand = add(badges,'span','sync')
-        brand.className = 'account-badge'
-        brand.dataset.badge = 'sync'
-      }
       profile.className = 'account-profile'
       if (identity.avatar) {
         const image = new Image()

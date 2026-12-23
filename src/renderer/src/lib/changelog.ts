@@ -17,6 +17,16 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: 'beta-14',
+    version: 'b.0-sync-14',
+    date: '2026-12-23',
+    title: { de: 'Einheitliches Profil-Badge', en: 'One profile badge' },
+    items: {
+      de: ['Alle Konten zeigen das **USER**-Badge.'],
+      en: ['All accounts display the **USER** badge.']
+    }
+  },
+  {
     "id": "beta-13",
     "version": "b.0-sync-13",
     "date": "2026-12-23",
