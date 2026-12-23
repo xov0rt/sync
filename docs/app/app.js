@@ -39,14 +39,14 @@ $('install').onclick = () => {
     ['Musik abspielen', 'Tippe auf einen Titel. Falls die Wiedergabe nicht automatisch startet, tippe im SoundCloud-Player auf ▶. Mit × schließt du den Player. Streaming braucht Internet.'],
     ['Playlists & Favoriten', 'Tippe auf + Playlist, gib einen Namen ein und wähle Create. Über ••• ordnest du Titel zu. Das Herz speichert einen Titel unter Favorites. Erneutes Tippen entfernt ihn dort.'],
     ['Themes wechseln', 'Wähle unter Themes Violet, Winter oder Sakura. Bei reduzierter Bewegung bleiben die Animationen aus.'],
-    ['Wo sind meine Daten?', 'sync speichert deine Bibliothek lokal. Windows und dein SoundCloud-Konto werden nicht synchronisiert. Beim Löschen der Websitedaten können deine Playlists verloren gehen.']
+    ['Wo sind meine Daten?', 'sync speichert deine Bibliothek lokal. Über Account kannst du öffentliche Titel, Playlists und Favoriten zusammenführen. Beim Löschen der Websitedaten können deine Playlists verloren gehen.']
   ] : [
     ['Install on iPhone', 'Open this page in Safari. Tap Share (under … on some layouts), then Add to Home Screen. Enable Open as Web App if shown and tap Add. Launch sync from its new icon before building your library.'],
     ['Add music', 'Copy the full address of a public SoundCloud track or set from Safari. Paste it in Library and tap +. Open short links in a browser first. Each set stays together as one item.'],
     ['Play music', 'Tap a track. If playback does not start, tap ▶ in the SoundCloud player. Tap × to close it. Streaming requires internet access.'],
     ['Playlists & favorites', 'Tap + Playlist, enter a name and tap Create. Use ••• beside a track to add it to a playlist. Tap the heart to save it to Favorites or tap again to remove it.'],
     ['Change themes', 'Choose Violet, Winter or Sakura in Themes. Animations respect your Reduce Motion setting.'],
-    ['Where is my library?', 'Your library stays on this device. It does not sync with Windows or your SoundCloud account. Clearing website data can erase your playlists.']
+    ['Where is my library?', 'Your library stays on this device. Use Account to merge public tracks, playlists and favorites across devices. Clearing website data can erase your playlists.']
   ]
   for (const [title, text] of steps) {
     const section = document.createElement('details')
@@ -55,6 +55,38 @@ $('install').onclick = () => {
     $('options').append(section)
   }
   $('sheet').scrollTop = 0
+}
+$('account').onclick = () => openAccount()
+async function openAccount(callback) {
+  if ($('sheet').open) $('sheet').close()
+  show('sync')
+  const target = element('div','')
+  $('options').append(target)
+  try {
+    const { accountPanel, finishDiscord } = await import('./account.js')
+    let failed = false
+    if (callback) {
+      try { await finishDiscord(callback.code) }
+      catch { failed = true }
+    }
+    accountPanel(target, navigator.language.split('-')[0],
+      () => ({version:1,tracks:data.tracks,lists:data.lists}),
+      cloud => {
+        const old = new Map(data.tracks.map(t => [t.url,t]))
+        for (const track of cloud.tracks) {
+          const existing = old.get(track.url)
+          if (existing) existing.favorite = track.favorite
+          else data.tracks.push(track)
+        }
+        for (const list of cloud.lists) {
+          const existing = data.lists.find(l => l.id === list.id)
+          if (existing) existing.urls = [...new Set([...existing.urls,...list.urls])]
+          else data.lists.push(list)
+        }
+        localStorage.setItem(key,JSON.stringify(data))
+        render()
+      }, undefined, failed)
+  } catch { target.textContent = 'Account unavailable' }
 }
 function normalize(input) {
   try {
@@ -316,6 +348,16 @@ function render() {
     $('tracks').append(row)
   }
 }
+function resumeDiscord(code) {
+  void openAccount({code})
+}
+const params = new URLSearchParams(location.search)
+const returning = params.has('code') || params.has('error') || location.hash === '#account'
+if (returning) {
+  history.replaceState(null,'',location.pathname)
+  if (params.has('code') || params.has('error')) resumeDiscord(params.get('code'))
+  else void openAccount()
+}
 render()
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => message('Offline interface unavailable.'))
 
@@ -373,6 +415,6 @@ function setup() {
 if (location.hash === '#setup') {
   history.replaceState(null,'',location.pathname + location.search)
   setup()
-} else if (iphone && !standalone()) {
+} else if (!returning && iphone && !standalone()) {
   try { if (!localStorage.getItem('sync.setup.seen') && !data.tracks.length) setup() } catch {}
 }

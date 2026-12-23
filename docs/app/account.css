@@ -1,0 +1,14 @@
+.sync-account{display:grid;grid-template-columns:1fr;gap:12px;padding:14px;min-width:0;background:transparent;box-shadow:none;border:0;text-align:left}
+.sync-account>*{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.sync-account strong{color:var(--accent);font-size:18px}
+.sync-account small{font-size:14px;line-height:1.5;color:inherit;opacity:.8}
+.sync-account input,.sync-account button{font:inherit;color:inherit;background:rgb(128 128 128 / .12);padding:12px;border:1px solid #8884;border-radius:12px;width:100%}
+.sync-account input{user-select:text}
+.sync-account button{cursor:pointer}
+.sync-account button:first-of-type{background:var(--accent);color:var(--on-accent,#140c23)}
+.sync-account button:disabled{opacity:.5}
+.sync-account small:empty{display:none}
+
+.sync-account button.discord-login:first-of-type{background:#5865f2;color:#fff;box-shadow:0 4px 16px #5865f242;font-weight:600}
+.sync-account .account-profile{display:flex;align-items:center;gap:12px}
+.account-profile img{width:44px;height:44px;border-radius:50%}
