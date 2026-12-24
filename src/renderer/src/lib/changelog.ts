@@ -17,6 +17,22 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: 'beta-17',
+    version: 'b.0-sync-17',
+    date: '2026-12-24',
+    title: { de: 'SoundCloud Likes und Doppelklick', en: 'SoundCloud Likes and double-click' },
+    items: {
+      de: [
+        '**SoundCloud Likes** lassen sich direkt in sync abspielen.',
+        '**Doppelklick** startet Titel in Playlists, Suche, Verlauf und Warteschlange.'
+      ],
+      en: [
+        '**SoundCloud Likes** play directly in sync.',
+        '**Double-click** plays tracks in playlists, search, history and the queue.'
+      ]
+    }
+  },
+  {
     "id": "beta-16",
     "version": "b.0-sync-16",
     "date": "2026-12-24",

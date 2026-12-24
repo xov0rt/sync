@@ -76,7 +76,8 @@ export default function HomeView({ playlists, history, analytics, onSearch, onHi
         <ul className="home-history-list">
           {listened.map(({ playlist, index, track }) => (
             <li key={track.url}>
-              <button className="home-history-track glass-track" onClick={() => onPlay(playlist.id, index)}>
+              <button className="home-history-track glass-track" onDoubleClick={() => onPlay(playlist.id, index)}
+                onClick={(event) => { if (event.detail === 0) onPlay(playlist.id, index) }}>
                 <span className="home-history-art" aria-hidden="true">
                   {track.cover || track.thumb ? <img src={track.cover || track.thumb} alt="" loading="lazy" /> : <Music size={16} />}
                 </span>

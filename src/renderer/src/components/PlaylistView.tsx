@@ -180,7 +180,9 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
         const cur = currentIndex === i
         const cover = track.cover || track.thumb
         return (
-          <div key={`${track.url}-${i}`} className={`row glass-track${cur ? ' cur' : ''}`} onClick={() => actions.current.onPlayTrack(i)} onContextMenu={(e) => {
+          <div key={`${track.url}-${i}`} className={`row glass-track${cur ? ' cur' : ''}`} onDoubleClick={(event) => {
+            if (!(event.target as Element).closest('.track-actions, .t-artist')) actions.current.onPlayTrack(i)
+          }} onContextMenu={(e) => {
             e.preventDefault()
             e.stopPropagation()
             actions.current.onTrackContext(i, e.clientX, e.clientY)
@@ -212,8 +214,7 @@ const TrackList = memo(function TrackList({ playlist, likedUrls, currentIndex, p
               <button
                 className="t-link t-title"
                 onClick={(e) => {
-                  e.stopPropagation()
-                  openUrl(track.url)
+                  if (e.detail === 0) actions.current.onPlayTrack(i)
                 }}
               >
                 {track.title}

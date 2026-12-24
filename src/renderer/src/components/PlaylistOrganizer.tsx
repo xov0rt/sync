@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react'
 import type { Playlist } from '../types'
 
-export default function PlaylistOrganizer({ playlist, de, onSave, onClose }: {
+export default function PlaylistOrganizer({ playlist, de, onPlay, onSave, onClose }: {
   playlist: Playlist
   de: boolean
+  onPlay: (index: number) => void
   onSave: (order: number[]) => void
   onClose: () => void
 }) {
@@ -44,9 +45,11 @@ export default function PlaylistOrganizer({ playlist, de, onSave, onClose }: {
               event.dataTransfer.effectAllowed = 'move'
               setDragged(index)
             }} onDragEnd={() => setDragged(null)}><GripVertical size={17} aria-hidden="true"/></span>
-            <label><input type="checkbox" checked={selection.includes(index)} onChange={event => {
+            <input type="checkbox" aria-label={playlist.tracks[index]?.title} checked={selection.includes(index)} onChange={event => {
               setSelection(event.target.checked ? [...selection,index] : selection.filter(value => value !== index))
-            }}/><span>{playlist.tracks[index]?.title}</span></label>
+            }}/>
+            <button type="button" className="organizer-track" onDoubleClick={() => onPlay(index)}
+              onClick={(event) => { if (event.detail === 0) onPlay(index) }}>{playlist.tracks[index]?.title}</button>
             <button type="button" aria-label={de ? 'Nach oben' : 'Move up'} disabled={position === 0} onClick={() => move(position,position-1)}><ArrowUp size={16}/></button>
             <button type="button" aria-label={de ? 'Nach unten' : 'Move down'} disabled={position === order.length-1} onClick={() => move(position,position+1)}><ArrowDown size={16}/></button>
           </li>)}

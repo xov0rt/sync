@@ -105,7 +105,8 @@ export default function TrackBrowser({ mode, playlists, queue, onPlay, onQueue, 
                   event.dataTransfer.setData('text/plain',String(queueId))
                   event.dataTransfer.effectAllowed = 'move'
                 }} onDragEnd={() => { dragged.current = null }}><GripVertical size={16} aria-hidden="true"/></span>}
-                <button className="browser-track" onClick={() => play(result)}>
+                <button className="browser-track" onDoubleClick={() => play(result)}
+                  onClick={(event) => { if (event.detail === 0) play(result) }}>
                   <Play size={16} /><span><strong>{track.title}</strong><small>{track.artist} · {result.playedAt ? new Date(result.playedAt).toLocaleString(lang,{dateStyle:'short',timeStyle:'short'}) : playlist.name}</small></span>
                 </button>
                 {queueId !== undefined ? (

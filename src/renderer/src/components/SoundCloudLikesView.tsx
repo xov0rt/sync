@@ -1,19 +1,28 @@
 import { useEffect } from 'react'
-import { ExternalLink, Heart, Music, RefreshCw } from 'lucide-react'
+import { ExternalLink, Heart, Music, Pause, Play, RefreshCw } from 'lucide-react'
 import { useLang, useT } from '../lib/i18n'
 import { SourceTag } from './PlaylistView'
 import { artistUrl, openUrl } from '../lib/links'
-import { useConnectedLikes } from '../hooks/useConnectedLikes'
+import type { useConnectedLikes } from '../hooks/useConnectedLikes'
 
-export default function SoundCloudLikesView({onOpenAccount}: {onOpenAccount: () => void}) {
+interface Props {
+  account: ReturnType<typeof useConnectedLikes>
+  currentIndex: number | null
+  playing: boolean
+  onPlay: (index: number) => void
+  onToggle: () => void
+  onOpenAccount: () => void
+}
+
+export default function SoundCloudLikesView({account, currentIndex, playing, onPlay, onToggle, onOpenAccount}: Props) {
   const t = useT()
   const de = useLang() === 'de'
-  const account = useConnectedLikes()
-  const connected = account.page?.connected ? account.page : null
+
+  const connected = account.signedIn && account.page?.connected ? account.page : null
   const shownTracks = connected?.tracks ?? []
 
   useEffect(() => {
-    if (account.signedIn) void account.refresh()
+    if (account.signedIn && !connected?.tracks.length) void account.refresh()
   }, [account.signedIn])
 
   const accountError = account.error === '503'
@@ -39,6 +48,12 @@ export default function SoundCloudLikesView({onOpenAccount}: {onOpenAccount: () 
         <button type="button" className="modal-ok" onClick={onOpenAccount}>{de ? 'Zum Account' : 'Open account'}</button>
       </div>}
       {connected && <div className="addrow">
+        <button type="button" className="play-big" disabled={!shownTracks.length}
+          onClick={() => currentIndex === null ? onPlay(0) : onToggle()}
+          title={t(currentIndex !== null && playing ? 'pause' : 'play')}
+          aria-label={t(currentIndex !== null && playing ? 'pause' : 'play')}>
+          {currentIndex !== null && playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+        </button>
         <button type="button" className="play-big" disabled={account.busy} onClick={() => void account.refresh()} title={t('cloudLikesRefresh')} aria-label={t('cloudLikesRefresh')}>
           <RefreshCw size={19} />
         </button>
@@ -52,14 +67,17 @@ export default function SoundCloudLikesView({onOpenAccount}: {onOpenAccount: () 
           onClick={() => void account.refresh(connected.cursor!)}>{de ? 'Weitere Titel laden' : 'Load more tracks'}</button>}
         <div className="tracks" aria-label="SoundCloud Likes">
           {shownTracks.map((track,index) => (
-            <div key={track.url} className="row glass-track cloud-liked-row">
+            <div key={track.url} className={'row glass-track cloud-liked-row' + (currentIndex === index ? ' cur' : '')}
+              onDoubleClick={(event) => {
+                if (!(event.target as Element).closest('.track-actions, .t-artist')) onPlay(index)
+              }}>
               <div className="num">{index+1}</div>
               <div className="cover-wrap">
                 {track.thumb ? <img className="cover" src={track.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />
                   : <div className="cover ph"><Music size={20} aria-hidden="true"/></div>}
               </div>
               <div className="tt">
-                <button className="t-link t-title" type="button" onClick={() => openUrl(track.url)}>{track.title}</button>
+                <button className="t-link t-title" type="button" onClick={(event) => { if (event.detail === 0) onPlay(index) }}>{track.title}</button>
                 <div className="track-meta">
                   <button className="t-link t-artist" type="button" onClick={() => openUrl(artistUrl(track.url) ?? track.url)}>{track.artist || 'SoundCloud'}</button>
                   <span className="kind-tag">SONG</span>

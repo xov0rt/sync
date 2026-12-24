@@ -2,15 +2,17 @@ import { ArrowUpRight, Heart, LibraryBig, Music2 } from 'lucide-react'
 import Account from './Account'
 import SoundCloudAccount from './SoundCloudAccount'
 import type { useLibrary } from '../hooks/useLibrary'
+import type { useConnectedLikes } from '../hooks/useConnectedLikes'
 import type { Language } from '../types'
 
 interface Props {
   library: ReturnType<typeof useLibrary>
   lang: Language
+  soundCloud: ReturnType<typeof useConnectedLikes>
   onOpenPlaylist: (id: string) => void
 }
 
-export default function AccountHub({ library, lang, onOpenPlaylist }: Props) {
+export default function AccountHub({ library, lang, soundCloud, onOpenPlaylist }: Props) {
   const de = lang === 'de'
   const { playlists, likedUrls } = library
   const tracks = new Set(playlists.flatMap(playlist => playlist.tracks.map(track => track.url)))
@@ -23,7 +25,7 @@ export default function AccountHub({ library, lang, onOpenPlaylist }: Props) {
       <div className="account-hub-grid">
         <div className="account-connections">
           <Account library={library} lang={lang} />
-          <SoundCloudAccount de={de} />
+          <SoundCloudAccount de={de} account={soundCloud} />
         </div>
         <section className="set-card account-library">
           <h2>{de ? 'Deine Bibliothek' : 'Your library'}</h2>

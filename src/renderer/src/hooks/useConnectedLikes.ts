@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { currentProfile, soundCloudConnection } from '../../../../docs/app/account.js'
 import type { Track } from '../types'
@@ -17,7 +17,21 @@ export function useConnectedLikes() {
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState<string | null>(null)
   const pending = useRef(false)
-  const signedIn = Boolean(currentProfile())
+  const [signedIn,setSignedIn] = useState(() => Boolean(currentProfile()))
+
+  useEffect(() => {
+    const update = () => {
+      const connected = Boolean(currentProfile())
+      setSignedIn(connected)
+      if (!connected) {
+        setPage(null)
+        setError(null)
+      }
+    }
+    window.addEventListener('sync-profile',update)
+    update()
+    return () => window.removeEventListener('sync-profile',update)
+  }, [])
 
   async function run(task: () => Promise<void>) {
     if (pending.current) return
@@ -40,7 +54,7 @@ export function useConnectedLikes() {
   }
 
   return {
-    signedIn,page,busy,error,
+    signedIn,page: signedIn ? page : null,busy,error,
     inspect: () => run(async () => setPage(await soundCloudConnection({action:'status'}) as Page)),
     refresh: (cursor?: string) => run(() => pull(cursor)),
     connect: () => run(async () => {

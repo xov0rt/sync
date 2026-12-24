@@ -1,13 +1,13 @@
 import { useEffect } from 'react'
 import { Cloud } from 'lucide-react'
-import { useConnectedLikes } from '../hooks/useConnectedLikes'
+import type { useConnectedLikes } from '../hooks/useConnectedLikes'
 
-export default function SoundCloudAccount({ de }: { de:boolean }) {
-  const account = useConnectedLikes()
+export default function SoundCloudAccount({ de, account }: { de:boolean; account: ReturnType<typeof useConnectedLikes> }) {
+
   const connected = account.page?.connected ? account.page : null
 
   useEffect(() => {
-    if (account.signedIn) void account.inspect()
+    if (account.signedIn && !account.page) void account.inspect()
   }, [account.signedIn])
 
   return (

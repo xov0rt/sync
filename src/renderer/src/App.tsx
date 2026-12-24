@@ -17,6 +17,7 @@ import PlayerBar from './components/PlayerBar'
 import SettingsView from './components/SettingsView'
 import { useLibrary } from './hooks/useLibrary'
 import { useListeningAnalytics } from './hooks/useListeningAnalytics'
+import { useConnectedLikes } from './hooks/useConnectedLikes'
 import { usePlayer } from './hooks/usePlayer'
 import { useBackground } from './hooks/useBackground'
 import { useDiscordPresence } from './hooks/useDiscordPresence'
@@ -60,7 +61,12 @@ export default function App() {
     return { id: 'favorites', name: translate(lang, 'favorites'), tracks }
   }, [lib.playlists, lib.likedUrls, lang])
   const playable = useMemo(() => [...lib.playlists, favorites], [lib.playlists, favorites])
-  const player = usePlayer(playable, lib.volume, fx.crossfade ? lib.settings.crossfade : 0)
+  const cloudLikes = useConnectedLikes()
+  const cloudTracks = cloudLikes.signedIn && cloudLikes.page?.connected ? cloudLikes.page.tracks : undefined
+  const playerLists = useMemo(() => cloudTracks
+    ? [...playable, { id: SOUNDCLOUD_LIKES_ID, name: 'SoundCloud Likes', tracks: cloudTracks }]
+    : playable, [playable, cloudTracks])
+  const player = usePlayer(playerLists, lib.volume, fx.crossfade ? lib.settings.crossfade : 0)
   const bg = useBackground(fx.images)
   // Fensterhintergrund: ein eigenes Bild geht vor dem Hintergrund des Themes
   const customBg = fx.images ? bg.image : null
@@ -104,6 +110,15 @@ export default function App() {
 
   const active = playable.find((p) => p.id === viewId) ?? lib.playlists[0]
   const cur = player.current
+  const previousCloudTracks = useRef(cloudTracks)
+  useEffect(() => {
+    const previous = previousCloudTracks.current
+    previousCloudTracks.current = cloudTracks
+    if (previous && cur?.plId === SOUNDCLOUD_LIKES_ID &&
+      previous[cur.idx]?.url !== cloudTracks?.[cur.idx]?.url) {
+      player.onPlaylistRemoved(SOUNDCLOUD_LIKES_ID)
+    }
+  }, [cloudTracks, cur])
 
   if (cur) started.current = true
   const savedTrack = savedPlayback.track
@@ -117,14 +132,14 @@ export default function App() {
   }, [lib.ready])
   useEffect(() => {
     if (!lib.ready) return
-    const track = cur && playable.find(p => p.id === cur.plId)?.tracks[cur.idx]
+    const track = cur && playerLists.find(p => p.id === cur.plId)?.tracks[cur.idx]
     bookmark.current = {
       track: cur && track
         ? { plId: cur.plId, url: track.url, position: player.position, duration: player.duration }
         : resumeTrack ? savedTrack : null,
       queue: player.queue.map(({plId,url}) => ({plId,url}))
     }
-  }, [lib.ready, cur, playable, player.position, player.duration, player.queue, resumeTrack, savedTrack])
+  }, [lib.ready, cur, playerLists, player.position, player.duration, player.queue, resumeTrack, savedTrack])
   useEffect(() => {
     if (!lib.ready) return
     const persist = () => savePlayback(bookmark.current)
@@ -344,7 +359,7 @@ export default function App() {
   })
 
   const statsTrack = player.playing && player.lastPlayed?.plId === cur?.plId
-    ? playable.find((p) => p.id === cur?.plId)?.tracks[cur?.idx ?? -1]
+    ? playerLists.find((p) => p.id === cur?.plId)?.tracks[cur?.idx ?? -1]
     : undefined
   const confirmedTrack = statsTrack?.url === player.lastPlayed?.url ? statsTrack : undefined
   useListeningAnalytics(lib.ready, confirmedTrack?.url, confirmedTrack?.title, confirmedTrack?.artist, lib.recordListening)
@@ -388,7 +403,7 @@ export default function App() {
   }
 
   // Eigenes Cover des laufenden Titels geht vor dem SoundCloud-Cover
-  const curTrack = cur ? playable.find((p) => p.id === cur.plId)?.tracks[cur.idx] : undefined
+  const curTrack = cur ? playerLists.find((p) => p.id === cur.plId)?.tracks[cur.idx] : undefined
   const art = curTrack?.cover || player.now?.art
   const nowShown = player.now ? { ...player.now, art: art ?? '' }
     : resumeTrack ? {title:resumeTrack.title,artist:resumeTrack.artist,art:resumeTrack.cover || resumeTrack.thumb,url:resumeTrack.url} : null
@@ -673,7 +688,7 @@ export default function App() {
           ) : page === 'help' ? (
             <HelpView />
           ) : page === 'account' ? (
-            <AccountHub library={lib} lang={lang} onOpenPlaylist={(id) => {
+            <AccountHub library={lib} lang={lang} soundCloud={cloudLikes} onOpenPlaylist={(id) => {
               setViewId(id)
               setPage('library')
             }} />
@@ -688,7 +703,10 @@ export default function App() {
               onClearBackground={bg.clear}
             />
           ) : viewId === SOUNDCLOUD_LIKES_ID ? (
-            <SoundCloudLikesView onOpenAccount={() => setPage('account')} />
+            <SoundCloudLikesView account={cloudLikes} onOpenAccount={() => setPage('account')}
+              currentIndex={cur?.plId === SOUNDCLOUD_LIKES_ID ? cur.idx : null}
+              playing={player.playing} onToggle={player.toggle}
+              onPlay={(index) => void player.playTrack(SOUNDCLOUD_LIKES_ID, index)} />
           ) : (
           <PlaylistView
             key={active.id}
@@ -753,7 +771,7 @@ export default function App() {
       {fx.snow && theme.id === 'winter' && <div className="snow-front" />}
       {showChangelog && <ChangelogModal entry={LATEST} onClose={closeChangelog} />}
       {organizer && active.id === organizer.id && active.tracks === organizer.tracks &&
-        <PlaylistOrganizer playlist={active} de={lang === 'de'} onClose={() => setOrganizer(null)} onSave={(order) => {
+        <PlaylistOrganizer playlist={active} de={lang === 'de'} onPlay={(index) => void player.playTrack(active.id, index)} onClose={() => setOrganizer(null)} onSave={(order) => {
           player.onTrackOrderChanged(active.id,order)
           lib.organizeTracks(active.id,order)
           setOrganizer(null)
@@ -766,7 +784,7 @@ export default function App() {
           onClose={() => setDetails(null)}
         />
       )}
-      {browser && <TrackBrowser key={browser} mode={browser} playlists={browser === 'search' ? lib.playlists : playable} queue={player.queue}
+      {browser && <TrackBrowser key={browser} mode={browser} playlists={browser === 'search' ? lib.playlists : playerLists} queue={player.queue}
         history={lib.listeningHistory} onMove={player.moveQueued} onClear={player.clearQueue}
         onPlay={(id, index) => void player.playTrack(id, index)} onQueue={enqueueNext} onRemove={player.removeQueued}
         onClose={() => setBrowser(null)} />}
