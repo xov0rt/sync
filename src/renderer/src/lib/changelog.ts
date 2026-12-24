@@ -17,6 +17,27 @@ export interface ChangelogEntry {
 /** Neueste Änderungen zuerst. Bei jedem Update kommt oben ein neuer Eintrag dazu. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": "beta-16",
+    "version": "b.0-sync-16",
+    "date": "2026-12-24",
+    "title": {
+      "de": "SoundCloud Likes",
+      "en": "SoundCloud Likes"
+    },
+    "items": {
+      "de": [
+        "**SoundCloud verbinden** direkt auf deiner Account-Seite.",
+        "**SoundCloud Likes** erscheinen in der Bibliothek im Favoriten-Layout.",
+        "**Weitere Titel laden** ruft die nächste Seite über die offizielle SoundCloud-API ab."
+      ],
+      "en": [
+        "**Connect SoundCloud** from your account page.",
+        "**SoundCloud Likes** appear in the library in the Favorites layout.",
+        "**Load more tracks** fetches the next page through the official SoundCloud API."
+      ]
+    }
+  },
+  {
     "id": "beta-15",
     "version": "b.0-sync-15",
     "date": "2026-12-24",

@@ -96,6 +96,32 @@ async fn resolve_soundcloud_link(url: String) -> Option<String> {
     None
 }
 
+/// Fetch only the public profile page. Never follow redirects or request audio.
+#[tauri::command]
+async fn soundcloud_public_likes(handle: String) -> Result<String, String> {
+    if handle.is_empty() || handle.len() > 100 || !handle.as_bytes()[0].is_ascii_alphanumeric()
+        || !handle.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
+        return Err("Invalid SoundCloud handle".into());
+    }
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(10))
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+        .build().map_err(|e| e.to_string())?;
+    let mut response = client.get(format!("https://soundcloud.com/{handle}/likes"))
+        .header(reqwest::header::ACCEPT,"text/html")
+        .send().await.map_err(|e| e.to_string())?;
+    if !response.status().is_success() {
+        return Err(format!("SoundCloud HTTP {}",response.status()));
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| e.to_string())? {
+        if body.len() + chunk.len() > 2 * 1024 * 1024 { return Err("Likes page too large".into()); }
+        body.extend_from_slice(&chunk);
+    }
+    String::from_utf8(body).map_err(|e| e.to_string())
+}
+
 /// Titel, Künstler und Cover über SoundClouds oEmbed (in Rust, damit kein CORS stört).
 #[tauri::command]
 async fn track_info(url: String) -> Option<TrackInfo> {
@@ -196,12 +222,34 @@ fn is_allowed_url(url: &str) -> bool {
 /// Browser OAuth for the desktop client. Bind before opening the browser.
 #[tauri::command]
 async fn discord_login(challenge: String, app: tauri::AppHandle) -> Result<String, String> {
-    use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, time::{timeout, Duration}};
-    if challenge.len() != 43 || !challenge.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
-        return Err("Invalid PKCE challenge".into());
-    }
-    let listener = TcpListener::bind("127.0.0.1:43692").await.map_err(|e| e.to_string())?;
+    if !oauth_identifier(&challenge) { return Err("Invalid PKCE challenge".into()); }
     let url = format!("https://josnlktdcwciilevtced.supabase.co/auth/v1/authorize?provider=discord&redirect_to=http%3A%2F%2F127.0.0.1%3A43692%2Fcallback&code_challenge={challenge}&code_challenge_method=s256");
+    browser_login(url, "127.0.0.1:43692", None, app).await
+}
+
+fn oauth_identifier(value: &str) -> bool {
+    value.len() == 43 && value.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+}
+
+#[tauri::command]
+async fn soundcloud_login(url: String, state: String, app: tauri::AppHandle) -> Result<String, String> {
+    let parsed = reqwest::Url::parse(&url).map_err(|e| e.to_string())?;
+    if parsed.scheme() != "https" || parsed.host_str() != Some("secure.soundcloud.com")
+        || parsed.port().is_some() || !parsed.username().is_empty() || parsed.password().is_some()
+        || parsed.path() != "/authorize" || parsed.fragment().is_some() || !oauth_identifier(&state)
+        || !parsed.query_pairs().any(|(k,v)| k == "state" && v.as_ref() == state)
+        || !parsed.query_pairs().any(|(k,v)| k == "redirect_uri" &&
+            v == "https://josnlktdcwciilevtced.supabase.co/functions/v1/soundcloud-likes") {
+        return Err("Invalid SoundCloud authorization URL".into());
+    }
+    browser_login(parsed.into(), "127.0.0.1:43693", Some(state), app).await
+}
+
+async fn browser_login(
+    url: String, address: &'static str, expected_state: Option<String>, app: tauri::AppHandle,
+) -> Result<String, String> {
+    use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener, time::{timeout, Duration}};
+    let listener = TcpListener::bind(address).await.map_err(|e| e.to_string())?;
     let app_handle = app.clone();
     launch_browser(url, app)?;
     timeout(Duration::from_secs(180), async {
@@ -216,18 +264,24 @@ async fn discord_login(challenge: String, app: tauri::AppHandle) -> Result<Strin
                 }
             }
             let request = String::from_utf8_lossy(&buf[..n]);
-            if !request.lines().any(|h| h.eq_ignore_ascii_case("Host: 127.0.0.1:43692")) { continue; }
+            if !request.lines().any(|h| h.eq_ignore_ascii_case(&format!("Host: {address}"))) { continue; }
             let Some(path) = request.split_whitespace().nth(1).filter(|p| p.starts_with("/callback?")) else { continue };
-            let Ok(uri) = reqwest::Url::parse(&format!("http://127.0.0.1:43692{path}")) else { continue };
+            let Ok(uri) = reqwest::Url::parse(&format!("http://{address}{path}")) else { continue };
+            if let Some(state) = &expected_state {
+                if !uri.query_pairs().any(|(key,value)| key == "state" && value.as_ref() == state) {
+                    let _ = client.write_all(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n").await;
+                    continue;
+                }
+            }
             let code = uri.query_pairs().find(|(k,_)| k == "code").map(|(_,v)| v.into_owned());
             let _ = client.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n<title>sync</title><body style='background:#090810;color:white;text-align:center;padding:15vh;font:20px system-ui'>Return to sync to check your sign-in.</body>").await;
             if let Some(win) = app_handle.get_webview_window("main") {
                 let _ = win.unminimize();
                 let _ = win.set_focus();
             }
-            return code.ok_or_else(|| "Discord login cancelled".to_string());
+            return code.ok_or_else(|| "Login cancelled".to_string());
         }
-    }).await.map_err(|_| "Discord login expired".to_string())?
+    }).await.map_err(|_| "Login expired".to_string())?
 }
 
 #[tauri::command]
@@ -517,6 +571,7 @@ pub fn run() {
             load_library,
             save_library,
             track_info,
+            soundcloud_public_likes,
             resolve_soundcloud_link,
             finish_loading,
             load_background,
@@ -524,6 +579,7 @@ pub fn run() {
             quit_app,
             open_url,
             discord_login,
+            soundcloud_login,
             mini_player_window,
             pin_mini_player,
             resource_usage,

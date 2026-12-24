@@ -1,5 +1,6 @@
 import { ArrowUpRight, Heart, LibraryBig, Music2 } from 'lucide-react'
 import Account from './Account'
+import SoundCloudAccount from './SoundCloudAccount'
 import type { useLibrary } from '../hooks/useLibrary'
 import type { Language } from '../types'
 
@@ -20,7 +21,10 @@ export default function AccountHub({ library, lang, onOpenPlaylist }: Props) {
     <div className="main-scroll account-hub">
       <h1 className="set-title">{de ? 'Dein Konto' : 'Your account'}</h1>
       <div className="account-hub-grid">
-        <Account library={library} lang={lang} />
+        <div className="account-connections">
+          <Account library={library} lang={lang} />
+          <SoundCloudAccount de={de} />
+        </div>
         <section className="set-card account-library">
           <h2>{de ? 'Deine Bibliothek' : 'Your library'}</h2>
           <div className="account-stats">

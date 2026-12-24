@@ -4,7 +4,7 @@ import type { Playlist, Track } from '../types'
 import { useT } from '../lib/i18n'
 import { artistUrl, openUrl, isSoundCloudSet, platform, SC_LINK } from '../lib/links'
 
-function SourceTag({ name }: { name: string }) {
+export function SourceTag({ name }: { name: string }) {
   if (!name) return null
   return (
     <span className="source-tag" data-source={name} title={name}>

@@ -1581,3 +1581,14 @@ html:not([data-blur='off']) .app-fullscreen .playerbar { backdrop-filter: blur(1
 .browser-clear{padding:7px 10px;border-radius:8px;color:var(--accent);background:var(--hover);cursor:pointer}
 .track-browser .icon-btn:disabled{opacity:.35;cursor:default}
 .track-browser .organizer-grip{display:grid;place-items:center;flex:none}
+
+.cloud-likes-icon{color:#ff672f}
+.cloud-likes-source{display:inline-flex;align-items:center;gap:6px;color:var(--accent);margin-top:10px;cursor:pointer}
+.cloud-likes-view .cloud-liked-actions{opacity:1}
+.cloud-likes-view .cloud-liked-row{cursor:default}
+.cloud-likes-connect-hint{margin:18px 0}
+.cloud-likes-connect-hint .modal-ok{margin-top:6px}
+.account-connections{display:grid;gap:18px;min-width:0}
+.cloud-account-card .cloud-login{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;padding:10px 14px;border:0;border-radius:12px;background:#ff5500;color:#17100d;font-weight:650;box-shadow:0 4px 16px #ff550044;cursor:pointer}
+.cloud-account-card .cloud-login:hover:not(:disabled){background:#ff7430}
+.cloud-account-card .cloud-login:disabled{opacity:.5;cursor:default}

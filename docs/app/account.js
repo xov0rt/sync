@@ -164,6 +164,12 @@ async function access() {
   }
   return session
 }
+export async function soundCloudConnection(body) {
+  const active = await access()
+  const result = await request('/functions/v1/soundcloud-likes','POST',body,active.access_token)
+  if (session?.user.id !== active.user.id) throw Error('401')
+  return result
+}
 async function sync(read,apply) {
   const active = await access()
   const path = '/rest/v1/sync_libraries'

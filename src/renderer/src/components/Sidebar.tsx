@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Heart, Library, Music, Plus, Trash2 } from 'lucide-react'
+import { Cloud, Heart, Library, Music, Plus, Trash2 } from 'lucide-react'
+import { SOUNDCLOUD_LIKES_ID } from '../lib/soundcloudLikes'
 import type { Playlist } from '../types'
 import { useT } from '../lib/i18n'
 
@@ -80,6 +81,10 @@ export default function Sidebar({ favorites, playlists, activeId, onSelect, onAd
             <span className="pl-name">{favorites.name}</span>
             <span className="pl-count">{t(favorites.tracks.length === 1 ? 'tracksOne' : 'tracksMany', { n: favorites.tracks.length })}</span>
           </span>
+        </button>
+        <button type="button" className={activeId === SOUNDCLOUD_LIKES_ID ? 'pl active' : 'pl'} onClick={() => onSelect(SOUNDCLOUD_LIKES_ID)}>
+          <span className="pl-ic cloud-likes-icon"><Cloud size={19} aria-hidden="true"/></span>
+          <span className="pl-text"><span className="pl-name">SoundCloud Likes</span></span>
         </button>
         {playlists.map((p) => (
           <div

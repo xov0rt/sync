@@ -5,6 +5,8 @@ import { readPlayback, savePlayback, type PlaybackState } from './lib/playbackBo
 import { useMemo, useEffect, useRef, useState } from 'react'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
+import SoundCloudLikesView from './components/SoundCloudLikesView'
+import { SOUNDCLOUD_LIKES_ID } from './lib/soundcloudLikes'
 import HomeView from './components/HomeView'
 import SakuraPetals from './components/SakuraPetals'
 import FullscreenView from './components/FullscreenView'
@@ -643,7 +645,7 @@ export default function App() {
       <div className="content" hidden={fullscreen || !!mini}>
         <Sidebar favorites={favorites}
           playlists={lib.playlists}
-          activeId={page === 'library' ? active.id : ''}
+          activeId={page === 'library' ? (viewId === SOUNDCLOUD_LIKES_ID ? viewId : active.id) : ''}
           onSelect={(id) => {
             setViewId(id)
             setPage('library')
@@ -685,6 +687,8 @@ export default function App() {
               onChooseBackground={bg.choose}
               onClearBackground={bg.clear}
             />
+          ) : viewId === SOUNDCLOUD_LIKES_ID ? (
+            <SoundCloudLikesView onOpenAccount={() => setPage('account')} />
           ) : (
           <PlaylistView
             key={active.id}
